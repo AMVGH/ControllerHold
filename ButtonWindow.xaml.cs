@@ -1,20 +1,20 @@
 using System.Windows;
 using System.Windows.Controls;
 
-/// <summary>Settings for one PS4 button.</summary>
+/// <summary>Settings for one button.</summary>
 internal partial class ButtonWindow : Window
 {
     private const int StepMs = 50;
 
-    private readonly Ds4Button _source;
+    private readonly PadButton _source;
 
-    public ButtonWindow(Mapping mapping)
+    public ButtonWindow(Mapping mapping, PadKind kind)
     {
         InitializeComponent();
         _source = mapping.Source;
         Result = mapping;
-        Title = $"{mapping.Source} settings";
-        Heading.Text = mapping.Source.ToString();
+        Heading.Text = mapping.Source.Label(kind);
+        Title = $"{Heading.Text} settings";
         Duration.Text = mapping.DurationMs.ToString();
 
         foreach (var output in Enum.GetValues<XboxButton>())

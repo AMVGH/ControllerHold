@@ -31,7 +31,7 @@
 
             <Viewbox Grid.Row="1" Margin="0,8">
                 <Canvas x:Name="Pad" Width="1000" Height="620">
-                    <Image Source="Assets/controller.png" Width="1000" Height="620" RenderOptions.BitmapScalingMode="HighQuality" />
+                    <Image x:Name="Picture" Width="1000" Height="620" RenderOptions.BitmapScalingMode="HighQuality" />
                 </Canvas>
             </Viewbox>
 

@@ -1,6 +1,6 @@
 # ControllerHold
 
-Holds PS4 controller buttons for a set time, no matter how long you really hold them.
+Holds PS4 or Xbox controller buttons for a set time, no matter how long you really hold them.
 
 Open `ControllerHold.exe` and select a button on the picture. Its window sets:
 
@@ -16,6 +16,15 @@ program. Sticks are passed through.
 **Disable** releases everything and unplugs the virtual controller, so other programs
 see only the real one. Closing the program does the same.
 
+## Controllers
+
+The picture and button names change to match the controller in use. Both kinds share one
+set of mappings by position, so a hold on PS4 Cross is also a hold on Xbox A. If both are
+connected, pressing a button on one switches to it. The touchpad is PS4 only, and Windows
+does not report the share button on Xbox Series X|S controllers to this program.
+
+Any controller that Windows treats as an Xbox controller works.
+
 ## Requirements
 
 Windows x64, the .NET 8 Desktop Runtime and the ViGEmBus driver
@@ -29,10 +38,15 @@ press instead of the hold. HidHide (https://github.com/nefarius/HidHide/releases
 this. In its configuration client:
 
 1. On the Applications tab, add `ControllerHold.exe`.
-2. On the Devices tab, tick the PS4 controller and turn on device hiding.
+2. On the Devices tab, tick each real controller and turn on device hiding. Do not tick
+   "XBOX 360 For Windows" if it is only there while ControllerHold is open: that is the
+   virtual controller.
 
 While hiding is on, games see no controller unless ControllerHold is open and enabled.
 Another USB port or Bluetooth can count as a different device that needs ticking too.
+
+If a game only listens to player 1 and ignores the virtual controller, unplug the real Xbox
+controller, open ControllerHold, then plug it back in. The virtual one then connects first.
 
 If the virtual controller fails to connect, the reason is written to `errors.log`.
 
@@ -40,4 +54,4 @@ If the virtual controller fails to connect, the reason is written to `errors.log
 
 Close the program, then run `build.bat`.
 
-The picture is drawn by `Assets\draw-controller.ps1`.
+The pictures are drawn by `Assets\draw-controllers.ps1`.

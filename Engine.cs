@@ -1,22 +1,25 @@
 using System.Diagnostics;
 using System.IO;
-using HidSharp;
+using System.Runtime.InteropServices;
 
 /// <summary>What the window shows. Replaced as a whole, never edited.</summary>
-sealed record EngineStatus(bool ControllerConnected, bool OutputReady, Ds4Button Pressed, Ds4Button Active);
+sealed record EngineStatus(PadKind Controller, bool OutputReady, PadButton Pressed, PadButton Active);
 
-/// <summary>Reads the PS4 controller on its own thread and drives the virtual one.</summary>
+/// <summary>Reads the real controller on its own thread and drives the virtual one.</summary>
 sealed class Engine : IDisposable
 {
     private const int OutputRetryMs = 3000;
+    private const int PollMs = 4;
 
     private readonly CancellationTokenSource _stop = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly Mapper _mapper = new();
+    private readonly Ds4 _ps4 = new();
+    private readonly XboxPad _xbox = new();
     private readonly Thread _thread;
 
     private volatile IReadOnlyList<Mapping> _mappings;
-    private volatile EngineStatus _status = new(false, false, Ds4Button.None, Ds4Button.None);
+    private volatile EngineStatus _status = new(PadKind.None, false, PadButton.None, PadButton.None);
     private volatile bool _enabled = true;
     private VirtualPad? _pad;
     private long _nextOutputTry;
@@ -49,42 +52,28 @@ sealed class Engine : IDisposable
 
     private void Loop()
     {
-        while (!_stop.IsCancellationRequested)
-        {
-            using var stream = Ds4.TryOpen();
-            if (stream is not null) ReadUntilDisconnected(stream);
-
-            // Never leave a button stuck down after a disconnect.
-            _mapper.Reset();
-            if (_enabled) Send(XboxState.Neutral);
-            else Unplug();
-            _status = new(false, _pad is not null, Ds4Button.None, Ds4Button.None);
-            _stop.Token.WaitHandle.WaitOne(500);
-        }
-
-        _pad?.Dispose();
-    }
-
-    private void ReadUntilDisconnected(HidStream stream)
-    {
-        var buffer = new byte[stream.Device.GetMaxInputReportLength()];
-        var state = Ds4State.Neutral;
+        // Windows otherwise rounds short waits up to about 16 ms, which would delay presses.
+        timeBeginPeriod(1);
+        var current = PadKind.None;
 
         while (!_stop.IsCancellationRequested)
         {
-            try
+            ReadControllers();
+
+            var next = Choose(current, _ps4, _xbox);
+            if (next != current)
             {
-                int length = stream.Read(buffer);
-                if (Ds4.TryParse(buffer.AsSpan(0, length), out var latest)) state = latest;
+                // Never carry a held button over from a controller that is no longer in use.
+                _mapper.Reset();
+                current = next;
             }
-            catch (TimeoutException)
+
+            var state = current switch
             {
-                // No new report: keep the last state and let the timers advance.
-            }
-            catch (IOException)
-            {
-                return;
-            }
+                PadKind.PS4 => _ps4.State,
+                PadKind.Xbox => _xbox.State,
+                _ => PadState.Neutral,
+            };
 
             if (_enabled)
             {
@@ -96,15 +85,46 @@ sealed class Engine : IDisposable
                 _mapper.Reset();
                 Unplug();
             }
-            _status = new(true, _pad is not null, state.Buttons, _mapper.Active);
+
+            _status = new(current, _pad is not null, state.Buttons, _mapper.Active);
         }
+
+        _ps4.Dispose();
+        _pad?.Dispose();
+        timeEndPeriod(1);
+    }
+
+    private void ReadControllers()
+    {
+        _ps4.Poll(_clock.ElapsedMilliseconds);
+        if (!_ps4.Connected) _stop.Token.WaitHandle.WaitOne(PollMs);
+
+        // If our own slot is unknown, a newly found controller could be the virtual one.
+        if (_pad is not null && _pad.Slot is null) _xbox.DelaySearch(_clock.ElapsedMilliseconds);
+        _xbox.Poll(_clock.ElapsedMilliseconds, _pad?.Slot);
+    }
+
+    /// <summary>Picks which controller to follow.</summary>
+    private static PadKind Choose(PadKind current, Ds4 ps4, XboxPad xbox)
+    {
+        if (!ps4.Connected) return xbox.Connected ? PadKind.Xbox : PadKind.None;
+        if (!xbox.Connected) return PadKind.PS4;
+
+        // TODO(human): both are connected; decide when control passes from one to the other.
+        // For now, pressing a button on the idle one takes over, unless the other is also pressed.
+        bool ps4Pressed = ps4.State.Buttons != PadButton.None;
+        bool xboxPressed = xbox.State.Buttons != PadButton.None;
+        if (ps4Pressed != xboxPressed) return ps4Pressed ? PadKind.PS4 : PadKind.Xbox;
+        return current == PadKind.None ? PadKind.PS4 : current;
     }
 
     private void Unplug()
     {
-        _pad?.Dispose();
+        if (_pad is null) return;
+        _pad.Dispose();
         _pad = null;
         _nextOutputTry = 0;
+        _xbox.DelaySearch(_clock.ElapsedMilliseconds);
     }
 
     /// <summary>Sends to the virtual controller, connecting it first if needed.</summary>
@@ -121,8 +141,7 @@ sealed class Engine : IDisposable
         {
             // The driver is missing or went away. The window reports it, and this retries.
             Log(e);
-            _pad?.Dispose();
-            _pad = null;
+            Unplug();
             _nextOutputTry = _clock.ElapsedMilliseconds + OutputRetryMs;
         }
     }
@@ -142,4 +161,10 @@ sealed class Engine : IDisposable
             // Logging must never stop the controller.
         }
     }
+
+    [DllImport("winmm.dll")]
+    private static extern uint timeBeginPeriod(uint ms);
+
+    [DllImport("winmm.dll")]
+    private static extern uint timeEndPeriod(uint ms);
 }

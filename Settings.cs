@@ -33,7 +33,7 @@ static class Settings
     public static void Save(IReadOnlyList<Mapping> mappings) =>
         File.WriteAllText(FilePath, JsonSerializer.Serialize(mappings, Options));
 
-    private static bool IsValid(Mapping? m, Ds4Button source) =>
+    private static bool IsValid(Mapping? m, PadButton source) =>
         m is not null
         && m.Source == source
         && Enum.IsDefined(m.Output)

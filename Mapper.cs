@@ -1,17 +1,17 @@
 /// <summary>The output controller's buttons. Sticks are passed through unchanged.</summary>
-sealed record XboxState(IReadOnlySet<XboxButton> Buttons, byte LeftTrigger, byte RightTrigger, Ds4State Sticks)
+sealed record XboxState(IReadOnlySet<XboxButton> Buttons, byte LeftTrigger, byte RightTrigger, PadState Sticks)
 {
-    public static readonly XboxState Neutral = new(new HashSet<XboxButton>(), 0, 0, Ds4State.Neutral);
+    public static readonly XboxState Neutral = new(new HashSet<XboxButton>(), 0, 0, PadState.Neutral);
 }
 
 /// <summary>Applies the mappings, including their hold timing, to controller reports.</summary>
 sealed class Mapper
 {
     private IReadOnlyList<Mapping> _mappings = [];
-    private readonly Dictionary<Ds4Button, (Mapping Mapping, HoldButton Hold)> _rows = [];
+    private readonly Dictionary<PadButton, (Mapping Mapping, HoldButton Hold)> _rows = [];
 
-    /// <summary>The PS4 buttons whose output is currently held.</summary>
-    public Ds4Button Active { get; private set; }
+    /// <summary>The real buttons whose output is currently held.</summary>
+    public PadButton Active { get; private set; }
 
     public void SetMappings(IReadOnlyList<Mapping> mappings)
     {
@@ -30,14 +30,14 @@ sealed class Mapper
     {
         _rows.Clear();
         _mappings = [];
-        Active = Ds4Button.None;
+        Active = PadButton.None;
     }
 
-    public XboxState Apply(Ds4State state, long nowMs)
+    public XboxState Apply(PadState state, long nowMs)
     {
         var buttons = new HashSet<XboxButton>();
         byte left = 0, right = 0;
-        Active = Ds4Button.None;
+        Active = PadButton.None;
 
         foreach (var (mapping, hold) in _rows.Values)
         {
@@ -53,12 +53,12 @@ sealed class Mapper
     }
 
     /// <summary>A normal trigger keeps its analog value; everything else is all or nothing.</summary>
-    private static byte Pull(Mapping mapping, Ds4State state, bool held)
+    private static byte Pull(Mapping mapping, PadState state, bool held)
     {
         if (mapping.Mode == HoldMode.Normal)
         {
-            if (mapping.Source == Ds4Button.L2) return state.L2;
-            if (mapping.Source == Ds4Button.R2) return state.R2;
+            if (mapping.Source == PadButton.L2) return state.L2;
+            if (mapping.Source == PadButton.R2) return state.R2;
         }
 
         return held ? (byte)255 : (byte)0;

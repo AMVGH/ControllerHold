@@ -34,22 +34,13 @@ sealed class HoldButton(HoldMode mode, long durationMs)
 
         if (_held && nowMs - _startedAt >= durationMs) _held = false;
 
-        if (justPressed && (!_held || ShouldRestart(nowMs - _startedAt)))
+        // A second press during a hold is ignored, so no press runs longer than the set time.
+        if (justPressed && !_held)
         {
             _held = true;
             _startedAt = nowMs;
         }
 
         return _held;
-    }
-
-    /// <summary>
-    /// Fixed mode only: the button was pressed again while a hold is still running.
-    /// Return true to restart the timer, or false to ignore the press.
-    /// </summary>
-    private bool ShouldRestart(long elapsedMs)
-    {
-        // TODO(human): choose what a second press during a hold does.
-        return false;
     }
 }

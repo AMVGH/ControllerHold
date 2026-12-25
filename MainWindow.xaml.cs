@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 using Path = System.Windows.Shapes.Path;
@@ -22,16 +23,16 @@ internal partial class MainWindow : Window
     private readonly Brush _accent;
     private readonly Engine _engine;
     private IReadOnlyList<Mapping> _mappings;
+    private PadKind _shown = PadKind.None;
 
     public MainWindow()
     {
         InitializeComponent();
         _accent = (Brush)FindResource("Accent");
         _mappings = Settings.Load();
-        foreach (var mapping in _mappings) AddHotspot(mapping.Source);
 
         _engine = new Engine(_mappings);
-        ShowMappings();
+        ShowController(PadKind.PS4);
         ShowPower();
         ShowStatus();
 
@@ -46,13 +47,31 @@ internal partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    private sealed record Hotspot(Ds4Button Source, Button Button, Path Shape, Ellipse Marker);
+    private sealed record Hotspot(PadButton Source, Button Button, Path Shape, Ellipse Marker);
 
-    private Mapping Find(Ds4Button source) => _mappings.First(m => m.Source == source);
+    private Mapping Find(PadButton source) => _mappings.First(m => m.Source == source);
 
-    private void AddHotspot(Ds4Button source)
+    /// <summary>Swaps the picture and its clickable buttons to the given controller.</summary>
+    private void ShowController(PadKind kind)
     {
-        var geometry = ControllerMap.Shapes[source];
+        if (kind == _shown) return;
+        _shown = kind;
+
+        foreach (var spot in _hotspots)
+        {
+            Pad.Children.Remove(spot.Button);
+            Pad.Children.Remove(spot.Marker);
+        }
+        _hotspots.Clear();
+
+        string name = kind == PadKind.Xbox ? "controller-xbox.png" : "controller-ps4.png";
+        Picture.Source = new BitmapImage(new Uri($"pack://application:,,,/Assets/{name}"));
+        foreach (var (source, geometry) in ControllerMap.For(kind)) AddHotspot(source, geometry);
+        ShowMappings();
+    }
+
+    private void AddHotspot(PadButton source, Geometry geometry)
+    {
         var bounds = geometry.Bounds;
 
         // Move the outline to the button's corner, leaving room so its stroke is not clipped.
@@ -67,7 +86,7 @@ internal partial class MainWindow : Window
             Width = bounds.Width + 2 * StrokeRoom,
             Height = bounds.Height + 2 * StrokeRoom,
         };
-        AutomationProperties.SetName(button, source.ToString());
+        AutomationProperties.SetName(button, source.Label(_shown));
 
         var marker = new Ellipse { Width = 13, Height = 13, Fill = _accent, Stroke = Brushes.White, StrokeThickness = 2, IsHitTestVisible = false };
         Place(button, bounds.X - StrokeRoom, bounds.Y - StrokeRoom);
@@ -87,9 +106,9 @@ internal partial class MainWindow : Window
         Pad.Children.Add(element);
     }
 
-    private void Edit(Ds4Button source)
+    private void Edit(PadButton source)
     {
-        var dialog = new ButtonWindow(Find(source)) { Owner = this };
+        var dialog = new ButtonWindow(Find(source), _shown) { Owner = this };
         if (dialog.ShowDialog() == true)
             Apply(_mappings.Select(m => m.Source == source ? dialog.Result : m).ToList());
         Hint.Text = DefaultHint;
@@ -116,8 +135,8 @@ internal partial class MainWindow : Window
         foreach (var spot in _hotspots)
             spot.Marker.Visibility = Find(spot.Source).Mode == HoldMode.Normal ? Visibility.Collapsed : Visibility.Visible;
 
-        var holds = _mappings.Where(m => m.Mode != HoldMode.Normal)
-            .Select(m => m.Mode == HoldMode.Fixed ? $"{m.Source} {m.DurationMs} ms" : $"{m.Source} toggle");
+        var holds = _hotspots.Select(spot => Find(spot.Source)).Where(m => m.Mode != HoldMode.Normal)
+            .Select(m => m.Mode == HoldMode.Fixed ? $"{m.Source.Label(_shown)} {m.DurationMs} ms" : $"{m.Source.Label(_shown)} toggle");
         Summary.Text = string.Join("   /   ", holds.DefaultIfEmpty("No holds set"));
         Hint.Text = DefaultHint;
     }
@@ -132,8 +151,10 @@ internal partial class MainWindow : Window
     private void ShowStatus()
     {
         var status = _engine.Status;
-        ControllerDot.Fill = status.ControllerConnected ? Ready : _accent;
-        ControllerText.Text = status.ControllerConnected ? "PS4 controller connected" : "Connect your PS4 controller";
+        bool connected = status.Controller != PadKind.None;
+        if (connected) ShowController(status.Controller);
+        ControllerDot.Fill = connected ? Ready : _accent;
+        ControllerText.Text = connected ? $"{status.Controller} controller connected" : "Connect a PS4 or Xbox controller";
 
         bool enabled = _engine.Enabled;
         OutputDot.Fill = !enabled ? Off : status.OutputReady ? Ready : _accent;
@@ -151,14 +172,15 @@ internal partial class MainWindow : Window
         }
     }
 
-    private static string Describe(Mapping m)
+    private string Describe(Mapping m)
     {
+        string source = m.Source.Label(_shown);
         string output = m.Output == XboxButton.None ? "no output" : $"Xbox {m.Output}";
         return m.Mode switch
         {
-            HoldMode.Fixed => $"{m.Source}: {output}, held for {m.DurationMs} ms",
-            HoldMode.Toggle => $"{m.Source}: {output}, press to hold and again to release",
-            _ => $"{m.Source}: {output}",
+            HoldMode.Fixed => $"{source}: {output}, held for {m.DurationMs} ms",
+            HoldMode.Toggle => $"{source}: {output}, press to hold and again to release",
+            _ => $"{source}: {output}",
         };
     }
 
