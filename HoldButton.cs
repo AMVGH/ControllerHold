@@ -8,14 +8,28 @@ enum HoldMode
 
     /// <summary>One press holds the button, the next press releases it.</summary>
     Toggle,
+
+    /// <summary>Every press lasts until the bar on screen is full, or the time set for the bar if none shows up.</summary>
+    Variable,
 }
 
 /// <summary>Turns the physical state of one button into the state to output.</summary>
-sealed class HoldButton(HoldMode mode, long durationMs)
+sealed class HoldButton(HoldMode mode, int durationMs, BarWatcher? watcher = null, string name = "")
 {
+    // Extra time when something started rising just before the wait for a bar ran out.
+    private const int UnsureMs = 500;
+
+    // No bar takes this long, so something went wrong and the button must not stay stuck.
+    private const int MaxBarMs = 5000;
+
+    // Lets the game see the other button come up before this one goes down.
+    private const int ReplaceMs = 35;
+
     private bool _wasPressed;
     private bool _held;
     private long _startedAt;
+    private long _outputAt;
+    private BarRun? _run;
 
     /// <summary>Call for every controller report. Returns whether to output the button as held.</summary>
     public bool Update(bool pressed, long nowMs)
@@ -32,15 +46,31 @@ sealed class HoldButton(HoldMode mode, long durationMs)
             return _held;
         }
 
-        if (_held && nowMs - _startedAt >= durationMs) _held = false;
+        if (_held && IsOver(nowMs - _startedAt, nowMs))
+        {
+            _held = false;
+            _run?.Finish(nowMs);
+            _run = null;
+        }
 
         // A second press during a hold is ignored, so no press runs longer than the set time.
         if (justPressed && !_held)
         {
             _held = true;
             _startedAt = nowMs;
+            if (mode == HoldMode.Variable) _run = watcher?.Start(nowMs, MaxBarMs, name);
+            _outputAt = _run is { Replaces: true } ? nowMs + ReplaceMs : nowMs;
         }
 
-        return _held;
+        return _held && nowMs >= _outputAt;
+    }
+
+    private bool IsOver(long heldMs, long nowMs)
+    {
+        // Letting go later would end the shot that the other button has started.
+        if (_run is { IsReplaced: true }) return true;
+        if (_run is null) return heldMs >= (mode == HoldMode.Variable ? Bar.DefaultNoBarMs : durationMs);
+        if (_run.ReleaseAt is { } releaseAt) return nowMs >= releaseAt || heldMs >= MaxBarMs;
+        return heldMs >= _run.Bar.NoBarMs + (_run.MayBeRising ? UnsureMs : 0);
     }
 }

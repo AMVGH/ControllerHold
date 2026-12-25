@@ -13,7 +13,8 @@ sealed class Engine : IDisposable
 
     private readonly CancellationTokenSource _stop = new();
     private readonly Stopwatch _clock = Stopwatch.StartNew();
-    private readonly Mapper _mapper = new();
+    private readonly BarWatcher _watcher;
+    private readonly Mapper _mapper;
     private readonly Ds4 _ps4 = new();
     private readonly XboxPad _xbox = new();
     private readonly UsbXboxPad _usbXbox = new();
@@ -23,13 +24,16 @@ sealed class Engine : IDisposable
     private volatile IReadOnlyList<Mapping> _mappings;
     private volatile EngineStatus _status = new(PadKind.None, false, PadButton.None, PadButton.None);
     private volatile bool _enabled = true;
+    private volatile bool _passthrough;
     private VirtualPad? _pad;
     private long _nextOutputTry;
     private string? _lastError;
 
     /// <summary>Leaves all controllers alone until <paramref name="ready"/> completes.</summary>
-    public Engine(IReadOnlyList<Mapping> mappings, Task ready)
+    public Engine(IReadOnlyList<Mapping> mappings, Bar? bar, Task ready)
     {
+        _watcher = new BarWatcher(_clock) { Bar = bar };
+        _mapper = new Mapper(_watcher);
         _mappings = mappings;
         _ready = ready;
         _thread = new Thread(Loop) { IsBackground = true, Name = "Controller" };
@@ -45,12 +49,27 @@ sealed class Engine : IDisposable
         set => _enabled = value;
     }
 
+    /// <summary>The bar that Variable holds watch.</summary>
+    public Bar? Bar
+    {
+        get => _watcher.Bar;
+        set => _watcher.Bar = value;
+    }
+
+    /// <summary>While on, every button follows the finger, whatever its hold.</summary>
+    public bool Passthrough
+    {
+        get => _passthrough;
+        set => _passthrough = value;
+    }
+
     public void SetMappings(IReadOnlyList<Mapping> mappings) => _mappings = mappings;
 
     public void Dispose()
     {
         _stop.Cancel();
         _thread.Join();
+        _watcher.Dispose();
         _stop.Dispose();
     }
 
@@ -84,9 +103,13 @@ sealed class Engine : IDisposable
                 _ => PadState.Neutral,
             };
 
+            // A tap can be over before this loop sees it, but it still counts.
+            var presses = _usbXbox.TakePresses();
+            if (current == PadKind.Xbox && xbox == _usbXbox) state = state with { Buttons = state.Buttons | presses };
+
             if (_enabled)
             {
-                _mapper.SetMappings(_mappings);
+                _mapper.SetMappings(CurrentMappings());
                 Send(_mapper.Apply(state, _clock.ElapsedMilliseconds));
             }
             else
@@ -104,10 +127,17 @@ sealed class Engine : IDisposable
         timeEndPeriod(1);
     }
 
+    /// <summary>The buttons set to Variable.</summary>
+    public PadButton VariableButtons =>
+        _mappings.Where(m => m.Mode == HoldMode.Variable).Aggregate(PadButton.None, (all, m) => all | m.Source);
+
+    private IReadOnlyList<Mapping> CurrentMappings() =>
+        _passthrough ? _mappings.Select(m => m with { Mode = HoldMode.Normal }).ToList() : _mappings;
+
     private void ReadControllers()
     {
         _ps4.Poll(_clock.ElapsedMilliseconds);
-        if (!_ps4.Connected) _stop.Token.WaitHandle.WaitOne(PollMs);
+        if (!_ps4.Connected) _stop.Token.WaitHandle.WaitOne(_watcher.IsBusy ? 1 : PollMs);
 
         // If our own slot is unknown, a newly found controller could be the virtual one.
         if (_pad is not null && _pad.Slot is null) _xbox.DelaySearch(_clock.ElapsedMilliseconds);
@@ -120,8 +150,7 @@ sealed class Engine : IDisposable
         if (!ps4.Connected) return xbox.Connected ? PadKind.Xbox : PadKind.None;
         if (!xbox.Connected) return PadKind.PS4;
 
-        // TODO(human): both are connected; decide when control passes from one to the other.
-        // For now, pressing a button on the idle one takes over, unless the other is also pressed.
+        // Both are connected: pressing a button on the idle one takes over, unless the other is also pressed.
         bool ps4Pressed = ps4.State.Buttons != PadButton.None;
         bool xboxPressed = xbox.State.Buttons != PadButton.None;
         if (ps4Pressed != xboxPressed) return ps4Pressed ? PadKind.PS4 : PadKind.Xbox;

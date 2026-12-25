@@ -7,11 +7,13 @@ internal partial class ButtonWindow : Window
     private const int StepMs = 50;
 
     private readonly PadButton _source;
+    private readonly bool _barReady;
 
-    public ButtonWindow(Mapping mapping, PadKind kind)
+    public ButtonWindow(Mapping mapping, PadKind kind, bool barReady)
     {
         InitializeComponent();
         _source = mapping.Source;
+        _barReady = barReady;
         Result = mapping;
         Heading.Text = mapping.Source.Label(kind);
         Title = $"{Heading.Text} settings";
@@ -33,6 +35,7 @@ internal partial class ButtonWindow : Window
         {
             HoldMode.Fixed => Fixed,
             HoldMode.Toggle => Toggle,
+            HoldMode.Variable => Variable,
             _ => Normal,
         };
         choice.IsChecked = true;
@@ -44,6 +47,7 @@ internal partial class ButtonWindow : Window
     private HoldMode Mode =>
         Fixed.IsChecked == true ? HoldMode.Fixed
         : Toggle.IsChecked == true ? HoldMode.Toggle
+        : Variable.IsChecked == true ? HoldMode.Variable
         : HoldMode.Normal;
 
     private void OnModeChanged(object sender, RoutedEventArgs e)
@@ -52,6 +56,8 @@ internal partial class ButtonWindow : Window
         {
             HoldMode.Fixed => "Every press lasts the same time.",
             HoldMode.Toggle => "Press once to hold, press again to release.",
+            HoldMode.Variable when _barReady => "Lets go when the bar on your screen is full.",
+            HoldMode.Variable => "Lets go when the bar on your screen is full. After saving, set the bar up once with Variable bar in the main window.",
             _ => "Follows your finger.",
         };
         TimeRow.Visibility = Mode == HoldMode.Fixed ? Visibility.Visible : Visibility.Collapsed;

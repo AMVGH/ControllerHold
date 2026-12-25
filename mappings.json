@@ -14,14 +14,14 @@
   {
     "Source": "Square",
     "Output": "X",
-    "Mode": "Fixed",
-    "DurationMs": 400
+    "Mode": "Variable",
+    "DurationMs": 1000
   },
   {
     "Source": "Triangle",
     "Output": "Y",
-    "Mode": "Fixed",
-    "DurationMs": 500
+    "Mode": "Variable",
+    "DurationMs": 1000
   },
   {
     "Source": "L1",
@@ -32,8 +32,8 @@
   {
     "Source": "R1",
     "Output": "RB",
-    "Mode": "Normal",
-    "DurationMs": 700
+    "Mode": "Variable",
+    "DurationMs": 1000
   },
   {
     "Source": "L2",

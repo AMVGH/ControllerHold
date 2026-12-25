@@ -10,12 +10,13 @@
                 <TextBlock x:Name="Heading" Margin="3,0" FontSize="26" FontWeight="SemiBold" />
 
                 <TextBlock Text="Hold" Margin="3,22,0,5" Foreground="{StaticResource Quiet}" />
-                <UniformGrid Columns="3">
+                <UniformGrid Columns="4">
                     <RadioButton x:Name="Normal" GroupName="Mode" Style="{StaticResource Choice}" Content="Normal" Checked="OnModeChanged" />
                     <RadioButton x:Name="Fixed" GroupName="Mode" Style="{StaticResource Choice}" Content="Fixed time" Checked="OnModeChanged" />
                     <RadioButton x:Name="Toggle" GroupName="Mode" Style="{StaticResource Choice}" Content="Toggle" Checked="OnModeChanged" />
+                    <RadioButton x:Name="Variable" GroupName="Mode" Style="{StaticResource Choice}" Content="Variable" Checked="OnModeChanged" />
                 </UniformGrid>
-                <TextBlock x:Name="Explanation" Margin="3,7,0,0" />
+                <TextBlock x:Name="Explanation" Margin="3,7,0,0" TextWrapping="Wrap" />
 
                 <StackPanel x:Name="TimeRow" Orientation="Horizontal" Margin="3,14,0,0">
                     <Button Content="&#x2212;" Width="38" Height="38" Padding="0" Click="OnLess" Style="{StaticResource Quiet.Button}" AutomationProperties.Name="Less time" />

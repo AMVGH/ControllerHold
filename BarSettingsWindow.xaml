@@ -1,0 +1,40 @@
+<Window x:Class="BarSettingsWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Variable bar" Width="468" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner" Style="{StaticResource Panel}" Background="{StaticResource Surface}">
+    <Border BorderBrush="{StaticResource Line}" BorderThickness="1">
+        <Grid>
+            <Button Style="{StaticResource Caption.Button}" HorizontalAlignment="Right" VerticalAlignment="Top" Content="&#xE8BB;" IsCancel="True" ToolTip="Close" AutomationProperties.Name="Close" />
+            <StackPanel Margin="30,22,30,26">
+                <TextBlock Text="Variable bar" FontSize="26" FontWeight="SemiBold" />
+                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Text="Every button set to Variable lets go when this bar is full. How long you press makes no difference." />
+                <TextBlock x:Name="UsedBy" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource Quiet}" />
+
+                <TextBlock Text="Bar" Margin="0,22,0,8" Foreground="{StaticResource Quiet}" />
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="SetUp" Click="OnSetUp" Style="{StaticResource Quiet.Button}" />
+                    <TextBlock x:Name="BarText" Margin="12,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <TextBlock Text="Let go early by" Margin="0,22,0,8" Foreground="{StaticResource Quiet}" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBox x:Name="Early" Width="92" Height="38" MaxLength="3" FontSize="18" TextAlignment="Center" VerticalContentAlignment="Center" BorderBrush="{StaticResource Line}" AutomationProperties.Name="Let go early by, in milliseconds" />
+                    <TextBlock Text="ms, raise it if you release late" Margin="12,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <TextBlock Text="Hold when no bar shows up" Margin="0,22,0,8" Foreground="{StaticResource Quiet}" />
+                <StackPanel Orientation="Horizontal">
+                    <TextBox x:Name="NoBar" Width="92" Height="38" MaxLength="4" FontSize="18" TextAlignment="Center" VerticalContentAlignment="Center" BorderBrush="{StaticResource Line}" AutomationProperties.Name="Hold when no bar shows up, in milliseconds" />
+                    <TextBlock Text="ms, longer than the bar takes to appear" Margin="12,0,0,0" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <TextBlock x:Name="Problem" Margin="0,14,0,0" TextWrapping="Wrap" Foreground="{StaticResource Accent}" Visibility="Collapsed" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,26,0,0">
+                    <Button Content="Cancel" IsCancel="True" Style="{StaticResource Quiet.Button}" />
+                    <Button Content="Save" IsDefault="True" Margin="10,0,0,0" MinWidth="96" Click="OnSave" Style="{StaticResource Solid.Button}" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+    </Border>
+</Window>

@@ -5,7 +5,7 @@ sealed record XboxState(IReadOnlySet<XboxButton> Buttons, byte LeftTrigger, byte
 }
 
 /// <summary>Applies the mappings, including their hold timing, to controller reports.</summary>
-sealed class Mapper
+sealed class Mapper(BarWatcher? watcher = null)
 {
     private IReadOnlyList<Mapping> _mappings = [];
     private readonly Dictionary<PadButton, (Mapping Mapping, HoldButton Hold)> _rows = [];
@@ -22,7 +22,7 @@ sealed class Mapper
         foreach (var m in mappings)
         {
             if (!_rows.TryGetValue(m.Source, out var row) || row.Mapping != m)
-                _rows[m.Source] = (m, new HoldButton(m.Mode, m.DurationMs));
+                _rows[m.Source] = (m, new HoldButton(m.Mode, m.DurationMs, watcher, m.Source.Label(PadKind.Xbox)));
         }
     }
 

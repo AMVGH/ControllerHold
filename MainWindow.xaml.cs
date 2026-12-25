@@ -34,7 +34,7 @@ internal partial class MainWindow : Window
         _accent = (Brush)FindResource("Accent");
         _mappings = Settings.Load();
 
-        _engine = new Engine(_mappings, FixDriver());
+        _engine = new Engine(_mappings, Bar.Load(), FixDriver());
         ShowController(PadKind.PS4);
         ShowPower();
         ShowStatus();
@@ -134,7 +134,7 @@ internal partial class MainWindow : Window
 
     private void Edit(PadButton source)
     {
-        var dialog = new ButtonWindow(Find(source), _shown) { Owner = this };
+        var dialog = new ButtonWindow(Find(source), _shown, _engine.Bar is not null) { Owner = this };
         if (dialog.ShowDialog() == true)
             Apply(_mappings.Select(m => m.Source == source ? dialog.Result : m).ToList());
         Hint.Text = DefaultHint;
@@ -162,7 +162,12 @@ internal partial class MainWindow : Window
             spot.Marker.Visibility = Find(spot.Source).Mode == HoldMode.Normal ? Visibility.Collapsed : Visibility.Visible;
 
         var holds = _hotspots.Select(spot => Find(spot.Source)).Where(m => m.Mode != HoldMode.Normal)
-            .Select(m => m.Mode == HoldMode.Fixed ? $"{m.Source.Label(_shown)} {m.DurationMs} ms" : $"{m.Source.Label(_shown)} toggle");
+            .Select(m => m.Source.Label(_shown) + m.Mode switch
+            {
+                HoldMode.Fixed => $" {m.DurationMs} ms",
+                HoldMode.Variable => " variable",
+                _ => " toggle",
+            });
         Summary.Text = string.Join("   /   ", holds.DefaultIfEmpty("No holds set"));
         Hint.Text = DefaultHint;
     }
@@ -211,6 +216,7 @@ internal partial class MainWindow : Window
         return m.Mode switch
         {
             HoldMode.Fixed => $"{source}: {output}, held for {m.DurationMs} ms",
+            HoldMode.Variable => $"{source}: {output}, held until the bar is full",
             HoldMode.Toggle => $"{source}: {output}, press to hold and again to release",
             _ => $"{source}: {output}",
         };
@@ -220,6 +226,13 @@ internal partial class MainWindow : Window
     {
         _engine.Enabled = !_engine.Enabled;
         ShowPower();
+    }
+
+    private void OnBar(object sender, RoutedEventArgs e)
+    {
+        var usedBy = _hotspots.Select(spot => Find(spot.Source)).Where(m => m.Mode == HoldMode.Variable)
+            .Select(m => m.Source.Label(_shown)).ToList();
+        new BarSettingsWindow(_engine, usedBy) { Owner = this }.ShowDialog();
     }
 
     private void OnReset(object sender, RoutedEventArgs e) => Apply(Mapping.Defaults);

@@ -55,6 +55,7 @@ sealed class UsbXboxPad : IRealPad, IDisposable
     private readonly Thread _thread;
     private volatile Reading? _latest;
     private Connection? _connection;
+    private int _presses;
 
     public UsbXboxPad()
     {
@@ -66,6 +67,9 @@ sealed class UsbXboxPad : IRealPad, IDisposable
     public bool Connected => _latest is not null;
 
     public PadState State => _latest?.State ?? PadState.Neutral;
+
+    /// <summary>Buttons pressed since the last call, even if they have been let go again already.</summary>
+    public PadButton TakePresses() => (PadButton)Interlocked.Exchange(ref _presses, 0);
 
     public void Dispose()
     {
@@ -121,7 +125,10 @@ sealed class UsbXboxPad : IRealPad, IDisposable
                 connection.Write([Ack, System, message[2], 9, 0, Guide, System, 2, 0, 0, 0, 0, 0]);
             }
 
-            if (TryApply(message, ref state)) _latest = new Reading(state);
+            var before = state.Buttons;
+            if (!TryApply(message, ref state)) continue;
+            Interlocked.Or(ref _presses, (int)(state.Buttons & ~before));
+            _latest = new Reading(state);
         }
     }
 

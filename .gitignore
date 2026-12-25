@@ -1,4 +1,7 @@
 bin/
 obj/
 errors.log
+bar.json
+shots.log
+shot-pictures/
 keep-xbox-driver

@@ -5,7 +5,8 @@ Holds PS4 or Xbox controller buttons for a set time, no matter how long you real
 Open `ControllerHold.exe` and select a button on the picture. Its window sets:
 
 - **Hold**: `Normal` follows your finger, `Fixed time` makes every press last the
-  same time, and `Toggle` holds on one press and releases on the next.
+  same time, `Toggle` holds on one press and releases on the next, and `Variable` lets go
+  when a bar on your screen is full.
 - **Time**: the length of a `Fixed time` press, in milliseconds.
 - **Xbox output**: the button it presses on the virtual Xbox 360 controller.
 
@@ -16,8 +17,43 @@ program. Sticks are passed through.
 **Disable** releases everything and unplugs the virtual controller, so other programs
 see only the real one. Closing the program does the same.
 
-## Controllers
+## Variable holds
 
+A `Variable` hold watches a bar and lets go when it is full, even if the bar fills faster or slower than last time. All Variable buttons share one bar, which
+you set up once:
+
+1. Choose **Variable bar** in the main window, then **Set up bar**.
+2. Click into the game, hold the button that fills the bar until it is full, and let go.
+3. Move the slider to a moment when the bar is full or nearly full and draw a box around all
+   of it, including any empty part. The box is trimmed to the bar, and the window says whether it could follow the bar in that press.
+4. Choose **Use this bar**, then **Save**.
+
+Two kinds of bar work: one that fills upward, and one that fills with white from left to right
+up to a green end. The second is read more reliably, because the green end is visible from the start.
+
+After that, select any button on the picture, choose **Variable** and save.
+
+If you release late, raise **Let go early by**; if you release early, lower it. How long
+you press makes no difference: a tap and a long press give the same result.
+Pressing another Variable button before a bar shows up lets go of the first one.
+
+**Hold when no bar shows up** is how long the button is held then. Keep it longer than
+the bar ever takes to appear.
+
+The bar is saved in `bar.json`. It may move with
+your character, up to 500 pixels from where it was. If it has a dark outline, its size is
+measured again on every press, so it may also get larger or smaller. Set it up again after
+changing the resolution or the window's position. A bar that changes color as a whole while it fills cannot be followed.
+
+The screen is only read during a Variable hold and while setting up the bar, and pictures
+are not saved. The exception is for finding out why presses are misread: while a folder named
+`shot-pictures` exists next to the program, it keeps the game's verdict on up to 60 presses there, and what the reader saw in up to 15
+presses without a bar.
+Delete the folder to stop that. `shots.log` holds numbers about each hold since the program was opened: how
+long it lasted, the bar's height over time and where the bar stopped. Some games forbid tools that time presses for you and may ban accounts
+that use them, so check the rules of yours.
+
+## Controllers
 The picture and button names change to match the controller in use. Both kinds share one
 set of mappings by position, so a hold on PS4 Cross is also a hold on Xbox A. If both are
 connected, pressing a button on one switches to it. The touchpad is PS4 only, and Windows
