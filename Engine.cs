@@ -16,7 +16,9 @@ sealed class Engine : IDisposable
     private readonly Mapper _mapper = new();
     private readonly Ds4 _ps4 = new();
     private readonly XboxPad _xbox = new();
+    private readonly UsbXboxPad _usbXbox = new();
     private readonly Thread _thread;
+    private readonly Task _ready;
 
     private volatile IReadOnlyList<Mapping> _mappings;
     private volatile EngineStatus _status = new(PadKind.None, false, PadButton.None, PadButton.None);
@@ -25,9 +27,11 @@ sealed class Engine : IDisposable
     private long _nextOutputTry;
     private string? _lastError;
 
-    public Engine(IReadOnlyList<Mapping> mappings)
+    /// <summary>Leaves all controllers alone until <paramref name="ready"/> completes.</summary>
+    public Engine(IReadOnlyList<Mapping> mappings, Task ready)
     {
         _mappings = mappings;
+        _ready = ready;
         _thread = new Thread(Loop) { IsBackground = true, Name = "Controller" };
         _thread.Start();
     }
@@ -52,6 +56,9 @@ sealed class Engine : IDisposable
 
     private void Loop()
     {
+        // Closing the program also ends the wait.
+        WaitHandle.WaitAny([((IAsyncResult)_ready).AsyncWaitHandle, _stop.Token.WaitHandle]);
+
         // Windows otherwise rounds short waits up to about 16 ms, which would delay presses.
         timeBeginPeriod(1);
         var current = PadKind.None;
@@ -60,7 +67,9 @@ sealed class Engine : IDisposable
         {
             ReadControllers();
 
-            var next = Choose(current, _ps4, _xbox);
+            // One read directly over USB is there on purpose, so it comes first.
+            IRealPad xbox = _usbXbox.Connected ? _usbXbox : _xbox;
+            var next = Choose(current, _ps4, xbox);
             if (next != current)
             {
                 // Never carry a held button over from a controller that is no longer in use.
@@ -71,7 +80,7 @@ sealed class Engine : IDisposable
             var state = current switch
             {
                 PadKind.PS4 => _ps4.State,
-                PadKind.Xbox => _xbox.State,
+                PadKind.Xbox => xbox.State,
                 _ => PadState.Neutral,
             };
 
@@ -90,6 +99,7 @@ sealed class Engine : IDisposable
         }
 
         _ps4.Dispose();
+        _usbXbox.Dispose();
         _pad?.Dispose();
         timeEndPeriod(1);
     }
@@ -105,7 +115,7 @@ sealed class Engine : IDisposable
     }
 
     /// <summary>Picks which controller to follow.</summary>
-    private static PadKind Choose(PadKind current, Ds4 ps4, XboxPad xbox)
+    private static PadKind Choose(PadKind current, IRealPad ps4, IRealPad xbox)
     {
         if (!ps4.Connected) return xbox.Connected ? PadKind.Xbox : PadKind.None;
         if (!xbox.Connected) return PadKind.PS4;

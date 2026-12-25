@@ -50,6 +50,30 @@ controller, open ControllerHold, then plug it back in. The virtual one then conn
 
 If the virtual controller fails to connect, the reason is written to `errors.log`.
 
+## Xbox One and Series controllers: use the WinUSB driver
+
+HidHide cannot fully hide these controllers. Their Windows driver lets programs that use
+Windows.Gaming.Input, which may include Roblox, read the real presses anyway. To stop that, give the
+controller Windows' plain WinUSB driver. ControllerHold then reads it directly over USB,
+and no other program can use it.
+
+While this driver is on, the controller only works through ControllerHold on this PC. Its
+headphone jack, rumble and maker's app do not work. Xbox consoles are not affected. This
+has been written for wired controllers that use the Xbox One protocol.
+
+ControllerHold checks for this when it opens. If a connected controller still uses the Xbox
+driver, Windows asks for permission to change it: choose **Yes**. Close games first, and plug
+the controller in before opening ControllerHold.
+
+To do it yourself, open PowerShell as administrator in this folder:
+
+    powershell -ExecutionPolicy Bypass -File .\switch-driver.ps1
+
+Then unplug the controller and plug it back in. To go back to the Xbox driver, run the same
+command with `-Undo` at the end. ControllerHold then leaves the driver alone, until you run the
+command without `-Undo` or delete the `keep-xbox-driver` file. `-Check` shows what it would do without changing anything.
+Device Manager cannot make this switch, because it only offers drivers from the controller's
+current category.
 ## Build
 
 Close the program, then run `build.bat`.

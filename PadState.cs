@@ -41,6 +41,15 @@ readonly record struct PadState(
     public static readonly PadState Neutral = default;
 }
 
+/// <summary>A real controller, however it is read.</summary>
+interface IRealPad
+{
+    bool Connected { get; }
+
+    /// <summary>The latest reading, or neutral while disconnected.</summary>
+    PadState State { get; }
+}
+
 static class PadNames
 {
     /// <summary>The name printed on the given controller.</summary>

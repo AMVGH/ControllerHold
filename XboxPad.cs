@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 
-/// <summary>Reads an Xbox controller, or any other controller Windows treats as one.</summary>
-sealed class XboxPad
+/// <summary>Reads any controller that Windows treats as an Xbox controller.</summary>
+sealed class XboxPad : IRealPad
 {
     private const int SlotCount = 4;
     private const int RetryMs = 1000;

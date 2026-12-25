@@ -2,7 +2,7 @@ using System.IO;
 using HidSharp;
 
 /// <summary>Reads a PS4 controller.</summary>
-sealed class Ds4 : IDisposable
+sealed class Ds4 : IRealPad, IDisposable
 {
     private const int SonyVendorId = 0x054C;
     private const int RetryMs = 1000;

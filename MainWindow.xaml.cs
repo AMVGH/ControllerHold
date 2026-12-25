@@ -2,6 +2,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
@@ -12,7 +13,6 @@ using Path = System.Windows.Shapes.Path;
 internal partial class MainWindow : Window
 {
     private const double StrokeRoom = 2;
-    private const string DefaultHint = "Select a button to set it up";
 
     private static readonly Brush Ready = new SolidColorBrush(Color.FromRgb(62, 124, 82));
     private static readonly Brush Off = new SolidColorBrush(Color.FromRgb(140, 147, 154));
@@ -24,6 +24,9 @@ internal partial class MainWindow : Window
     private readonly Engine _engine;
     private IReadOnlyList<Mapping> _mappings;
     private PadKind _shown = PadKind.None;
+    private string? _notice;
+    private bool _fixingDriver;
+    private bool _reconnecting;
 
     public MainWindow()
     {
@@ -31,7 +34,7 @@ internal partial class MainWindow : Window
         _accent = (Brush)FindResource("Accent");
         _mappings = Settings.Load();
 
-        _engine = new Engine(_mappings);
+        _engine = new Engine(_mappings, FixDriver());
         ShowController(PadKind.PS4);
         ShowPower();
         ShowStatus();
@@ -40,11 +43,34 @@ internal partial class MainWindow : Window
         _refresh.Start();
     }
 
+    /// <summary>What the hint line says while no button is selected.</summary>
+    private string DefaultHint => _notice ?? "Select a button to set it up";
+
     protected override void OnClosed(EventArgs e)
     {
         _refresh.Stop();
         _engine.Dispose();
         base.OnClosed(e);
+    }
+
+    /// <summary>Switches a leaking controller's driver. Completes once controllers may be read.</summary>
+    private async Task FixDriver()
+    {
+        if (!DriverFix.IsNeeded()) return;
+
+        _fixingDriver = true;
+        ShowNotice("Your controller's driver lets games see real presses. Choose Yes to change it");
+        var window = new WindowInteropHelper(this).EnsureHandle();
+        string? problem = await Task.Run(() => DriverFix.Run(window));
+        _fixingDriver = false;
+        _reconnecting = problem is null;
+        ShowNotice(problem ?? "Driver changed. If the controller does not connect, plug it in again");
+    }
+
+    private void ShowNotice(string? notice)
+    {
+        _notice = notice;
+        Hint.Text = DefaultHint;
     }
 
     private sealed record Hotspot(PadButton Source, Button Button, Path Shape, Ellipse Marker);
@@ -153,12 +179,18 @@ internal partial class MainWindow : Window
         var status = _engine.Status;
         bool connected = status.Controller != PadKind.None;
         if (connected) ShowController(status.Controller);
+        if (_reconnecting && status.Controller == PadKind.Xbox)
+        {
+            _reconnecting = false;
+            ShowNotice(null);
+        }
         ControllerDot.Fill = connected ? Ready : _accent;
         ControllerText.Text = connected ? $"{status.Controller} controller connected" : "Connect a PS4 or Xbox controller";
 
         bool enabled = _engine.Enabled;
-        OutputDot.Fill = !enabled ? Off : status.OutputReady ? Ready : _accent;
+        OutputDot.Fill = !enabled || _fixingDriver ? Off : status.OutputReady ? Ready : _accent;
         OutputText.Text = !enabled ? "Disabled, virtual controller unplugged"
+            : _fixingDriver ? "Virtual controller waiting for the driver change"
             : status.OutputReady ? "Virtual controller ready"
             : "Virtual controller unavailable, check the ViGEmBus driver";
 
