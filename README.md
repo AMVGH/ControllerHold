@@ -29,13 +29,15 @@ you set up once:
 4. Choose **Use this bar**, then **Save**.
 
 Two kinds of bar work: one that fills upward, and one that fills with white from left to right
-up to a green end. The second is read more reliably, because the green end is visible from the start.
+up to a green end. The second is read more reliably, because its end is visible from the start. It also works when the
+game leaves the green out.
 
 After that, select any button on the picture, choose **Variable** and save.
 
 If you release late, raise **Let go early by**; if you release early, lower it. How long
 you press makes no difference: a tap and a long press give the same result.
 Pressing another Variable button before a bar shows up lets go of the first one.
+Pressing the same button again after a second without a bar starts over.
 
 **Hold when no bar shows up** is how long the button is held then. Keep it longer than
 the bar ever takes to appear.
@@ -47,7 +49,7 @@ changing the resolution or the window's position. A bar that changes color as a 
 
 The screen is only read during a Variable hold and while setting up the bar, and pictures
 are not saved. The exception is for finding out why presses are misread: while a folder named
-`shot-pictures` exists next to the program, it keeps the game's verdict on up to 60 presses there, and what the reader saw in up to 15
+`shot-pictures` exists next to the program, it keeps the game's verdict on up to 200 presses there, and what the reader saw in up to 15
 presses without a bar.
 Delete the folder to stop that. `shots.log` holds numbers about each hold since the program was opened: how
 long it lasted, the bar's height over time and where the bar stopped. Some games forbid tools that time presses for you and may ban accounts

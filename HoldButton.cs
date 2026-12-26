@@ -22,6 +22,9 @@ sealed class HoldButton(HoldMode mode, int durationMs, BarWatcher? watcher = nul
     // No bar takes this long, so something went wrong and the button must not stay stuck.
     private const int MaxBarMs = 5000;
 
+    // From then on, pressing the same button again starts over if there is still no bar.
+    private const int RestartMs = 1000;
+
     // Lets the game see the other button come up before this one goes down.
     private const int ReplaceMs = 35;
 
@@ -53,8 +56,9 @@ sealed class HoldButton(HoldMode mode, int durationMs, BarWatcher? watcher = nul
             _run = null;
         }
 
-        // A second press during a hold is ignored, so no press runs longer than the set time.
-        if (justPressed && !_held)
+        // Otherwise, a second press during a hold is ignored, so no press runs longer than the set time.
+        bool startsOver = _run is { ReleaseAt: null } && nowMs - _startedAt >= RestartMs;
+        if (justPressed && (!_held || startsOver))
         {
             _held = true;
             _startedAt = nowMs;

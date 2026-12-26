@@ -21,7 +21,7 @@
     "Source": "Triangle",
     "Output": "Y",
     "Mode": "Variable",
-    "DurationMs": 1000
+    "DurationMs": 500
   },
   {
     "Source": "L1",

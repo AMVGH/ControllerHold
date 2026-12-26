@@ -69,7 +69,7 @@ sealed class BarWatcher : IDisposable
     private static readonly string PicturesPath = Path.Combine(AppContext.BaseDirectory, "shot-pictures");
     private const int MaxPicturePresses = 15;
     private const int MaxPictures = 60;
-    private const int MaxVerdicts = 60;
+    private const int MaxVerdicts = 200;
 
     private readonly Stopwatch _clock;
     private readonly AutoResetEvent _wake = new(false);

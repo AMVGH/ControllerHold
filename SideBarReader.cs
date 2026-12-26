@@ -18,7 +18,8 @@ interface IBarReader
 
 /// <summary>
 /// Reads a bar that fills with white from left to right, up to a green end. The green end is there from the
-/// start, so it shows where the bar is and how far the white still has to go.
+/// start, so it shows where the bar is and how far the white still has to go. The game leaves the green out of
+/// some shots. The bar is then recognized by its dark empty part.
 /// </summary>
 sealed class SideBarReader(Bar bar) : IBarReader
 {
@@ -32,29 +33,36 @@ sealed class SideBarReader(Bar bar) : IBarReader
     // whatever the speed of the shot.
     private const double SpeedUp = 1.2;
     private const double FitMs = 220;
+    private const double MaxMisfit = 0.06; // How far, as a part of the bar, the oldest reading may be off the line.
     private const double MaxResize = 0.4; // How much the bar's size may differ from setup. It changes with the camera.
     private const double MaxLengthChange = 0.08;
     private const int Drop = 250;         // Falling this far back means that another shot has begun.
 
+    private const double MinSpeed = 0.0006; // The slowest shot filled about twice as much of the bar per millisecond.
+    private const int StoppedBelow = 800;   // A real bar never stands still before this.
+
     private const int RowSlack = 3;
     private const int MinFill = 4;
+    private const int Outline = 2; // The dark line around the bar, which never fills.
 
     // Paint on the court can look like a bar too, so everything that might be one is followed separately.
     private readonly List<Track> _tracks = [];
     private double _now;
 
-    private sealed class Track
+    private sealed class Track(bool hasGreen)
     {
+        public bool HasGreen => hasGreen;
         public readonly List<(double Time, int Height)> Samples = [];
         public (int Right, int Middle) End;
         public int Length;
         public int OddLengths;
         public double LastSeen;
-        public bool IsBar => Samples.Count >= MinSamples;
+        public bool IsBar => Samples.Count >= MinSamples
+            && Samples[^1].Height - Samples[0].Height >= MinSpeed * Full * (Samples[^1].Time - Samples[0].Time);
     }
 
     private Track? Best => _tracks.OrderByDescending(t => t.IsBar && _now - t.LastSeen <= LostMs)
-        .ThenByDescending(t => t.Samples.Count).FirstOrDefault();
+        .ThenByDescending(t => t.HasGreen).ThenByDescending(t => t.Samples.Count).FirstOrDefault();
 
     public double? FullAt
     {
@@ -65,13 +73,28 @@ sealed class SideBarReader(Bar bar) : IBarReader
             // Undoing the speeding up turns the rise into a straight line, which is easy to continue.
             var recent = samples.Where(s => s.Time >= samples[^1].Time - FitMs)
                 .Select(s => (s.Time, Height: Math.Pow(s.Height / (double)Full, 1 / SpeedUp))).ToList();
-            double time = recent.Average(s => s.Time), height = recent.Average(s => s.Height);
-            double speed = recent.Sum(s => (s.Time - time) * (s.Height - height)) / recent.Sum(s => (s.Time - time) * (s.Time - time));
-            return speed > 0 ? time + (1 - height) / speed : null;
+
+            // The first readings can be wrong while the bar fades in, which would bend the line.
+            while (recent.Count >= MinSamples)
+            {
+                var (start, rate) = FitLine(recent.Skip(1).ToList());
+                if (Math.Abs(start + rate * recent[0].Time - recent[0].Height) <= MaxMisfit) break;
+                recent.RemoveAt(0);
+            }
+
+            var (offset, speed) = FitLine(recent);
+            return speed > 0 ? (1 - offset) / speed : null;
         }
     }
 
-    public bool MayBeRising => _tracks.Any(t => IsRising(t, _now));
+    private static (double Offset, double Speed) FitLine(List<(double Time, double Height)> samples)
+    {
+        double time = samples.Average(s => s.Time), height = samples.Average(s => s.Height);
+        double speed = samples.Sum(s => (s.Time - time) * (s.Height - height)) / samples.Sum(s => (s.Time - time) * (s.Time - time));
+        return (height - speed * time, speed);
+    }
+
+    public bool MayBeRising => _tracks.Any(t => t.Samples.Count >= 3 && IsRising(t, _now));
 
     // Only something that rose like a bar is worth following closely, because nothing else is seen meanwhile.
     public (int Left, int Bottom)? Position(double nowMs) =>
@@ -87,19 +110,77 @@ sealed class SideBarReader(Bar bar) : IBarReader
     public void Add(Frame frame)
     {
         _now = frame.TimeMs;
-        foreach (var t in _tracks) if (!t.IsBar && !IsRising(t, _now)) t.Samples.Clear();
+        foreach (var t in _tracks)
+        {
+            bool stands = _now - t.LastSeen < StalledMs && t.Samples.Count > 0 && t.Samples[^1].Height < StoppedBelow;
+            if (!IsRising(t, _now) && (!t.IsBar || stands)) t.Samples.Clear();
+        }
         var followed = new HashSet<Track>();
-        foreach (var end in FindGreenEnds(frame, (int)(bar.Height * (1 - MaxResize)), (int)(bar.Height * (1 + MaxResize))))
+        // Tallest first: a thin green end can fall apart into pieces, and one bar must not be followed twice.
+        foreach (var end in FindGreenEnds(frame, (int)(bar.Height * (1 - MaxResize)), (int)(bar.Height * (1 + MaxResize)))
+            .OrderByDescending(e => e.Height))
         {
             if (FindFill(frame, end.Right, end.Middle, bar.Width, (int)(bar.Width * MaxResize)) is not { } fill) continue;
-            var at = (Right: frame.Left + end.Right, Middle: frame.Top + end.Middle);
+            Assign(end.Right, end.Middle, fill.Start, fill.Front, true);
+        }
+
+        foreach (var plain in FindPlainBars(frame)) Assign(plain.Right, plain.Middle, plain.Start, plain.Front, false);
+
+        void Assign(int right, int middle, int start, int front, bool hasGreen)
+        {
+            var at = (Right: frame.Left + right, Middle: frame.Top + middle);
             double Distance(Track t) => Math.Max(Math.Abs(t.End.Right - at.Right), Math.Abs(t.End.Middle - at.Middle));
 
-            var track = _tracks.Where(t => !followed.Contains(t) && Distance(t) <= MaxMove + _now - t.LastSeen).MinBy(Distance);
-            if (track is null) _tracks.Add(track = new Track());
+            if (followed.Any(t => Distance(t) <= bar.Height)) return;
+            var track = _tracks.Where(t => t.HasGreen == hasGreen && !followed.Contains(t) && Distance(t) <= MaxMove + _now - t.LastSeen)
+                .MinBy(Distance);
+            if (track is null) _tracks.Add(track = new Track(hasGreen));
             followed.Add(track);
-            Follow(track, at, end.Right - fill.Start, fill.Front - fill.Start);
+            Follow(track, at, right - start, front - start);
         }
+    }
+
+    /// <summary>
+    /// Bars without a green end: white that stops sharply at a dark part, together as long as the bar, thin at
+    /// the left and as high as the bar at the right. Right is where the white ends when the bar is full.
+    /// </summary>
+    private List<(int Start, int Front, int Right, int Middle)> FindPlainBars(Frame frame)
+    {
+        const int minDark = 5, maxStartHeight = 11;
+        int minLength = (int)(bar.Width * (1 - MaxResize)), maxLength = (int)(bar.Width * (1 + MaxResize));
+        int minHeight = (int)(bar.Height * (1 - MaxResize)), maxHeight = (int)(bar.Height * (1 + MaxResize));
+        var found = new List<(int Start, int Front, int Right, int Middle)>();
+
+        for (int y = 1; y < frame.Height - 1; y++)
+        {
+            for (int x = MinFill + 1; x < frame.Width - minDark; x++)
+            {
+                if (!IsDark(frame, x + 1, y) || !IsWhite(frame, x - 1, y) || IsWhite(frame, x, y)) continue;
+
+                int start = x, right = x + 1;
+                while (start > 0 && x - start <= maxLength && IsWhite(frame, start - 1, y)) start--;
+                while (right < frame.Width && right - start <= maxLength && IsDark(frame, right, y)) right++;
+                if (x - start < MinFill || right - x < minDark || right - start < minLength || right - start > maxLength) continue;
+
+                int High(int column, Func<Frame, int, int, bool> matches, out int top)
+                {
+                    int bottom = top = y;
+                    while (top > 0 && y - top <= maxHeight && matches(frame, column, top - 1)) top--;
+                    while (bottom < frame.Height - 1 && bottom - y <= maxHeight && matches(frame, column, bottom + 1)) bottom++;
+                    return bottom - top + 1;
+                }
+
+                if (High(start + 1, IsWhite, out _) > maxStartHeight) continue;
+                int height = High(right - 4, IsDark, out int upper);
+                if (height < minHeight || height > maxHeight) continue;
+
+                int middle = upper + height / 2;
+                if (Math.Abs(middle - y) <= RowSlack) found.Add((start, x, right - Outline, middle));
+            }
+        }
+
+        // The row through the middle shows the whole length.
+        return found.OrderByDescending(f => f.Right - f.Start).ToList();
     }
 
     private void Follow(Track track, (int Right, int Middle) at, int length, int white)
@@ -141,7 +222,6 @@ sealed class SideBarReader(Bar bar) : IBarReader
     /// <summary>Upright green blocks of about the right height. Right is the first column after the block.</summary>
     private static List<(int Right, int Middle, int Height)> FindGreenEnds(Frame frame, int minHeight, int maxHeight)
     {
-        const int minWidth = 2;
         var found = new List<(int Right, int Middle, int Height)>();
         var length = new int[frame.Width];
         var columns = new List<(int X, int Top, int Bottom)>();
@@ -171,7 +251,6 @@ sealed class SideBarReader(Bar bar) : IBarReader
 
         foreach (var (first, last) in blocks)
         {
-            if (last.X - first.X + 1 < minWidth) continue;
             found.Add((last.X + 1, (last.Top + last.Bottom) / 2, last.Bottom - last.Top));
         }
         return found;
@@ -203,15 +282,23 @@ sealed class SideBarReader(Bar bar) : IBarReader
         }
         return best;
     }
+
+    private static bool IsDark(Frame frame, int x, int y)
+    {
+        int c = frame.Pixels[y * frame.Width + x];
+        return Math.Max(c >> 16 & 255, Math.Max(c >> 8 & 255, c & 255)) <= 115;
+    }
+
     private static bool IsWhite(Frame frame, int x, int y)
     {
         int c = frame.Pixels[y * frame.Width + x], r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
         return Math.Min(r, Math.Min(g, b)) >= 130 && Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) <= 70;
     }
 
+    // The green end can be a single dark column, because defenders make it narrower.
     private static bool IsGreen(int c)
     {
         int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255;
-        return g >= 100 && g - r >= 45 && g - b >= 45;
+        return g >= 70 && g - r >= 45 && g - b >= 45;
     }
 }
