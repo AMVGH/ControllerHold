@@ -7,7 +7,7 @@ using System.Text.Json;
 /// <param name="Sideways">Whether it fills from left to right up to a green end, instead of upward.</param>
 sealed record Bar(int Left, int Top, int Width, int Height, int[] Colors, int? EdgeMax, int EarlyMs, int NoBarMs = Bar.DefaultNoBarMs, bool Sideways = false)
 {
-    public const int DefaultEarlyMs = 32;
+    public const int DefaultEarlyMs = 45;
     public const int MaxEarlyMs = 500;
     public const int DefaultNoBarMs = 1500;
     public const int MinNoBarMs = 100;

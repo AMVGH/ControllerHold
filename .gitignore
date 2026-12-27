@@ -3,6 +3,7 @@ obj/
 errors.log
 bar.json
 shots.log
+shots-old.log
 shot-pictures/
 keep-xbox-driver
 keys.json

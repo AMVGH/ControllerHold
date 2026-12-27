@@ -1,21 +1,3 @@
-/// <summary>Reads the bar in pictures of its zone and predicts when it is full.</summary>
-interface IBarReader
-{
-    void Add(Frame frame);
-
-    /// <summary>When the bar is expected to be full, or null while that is unknown.</summary>
-    double? FullAt { get; }
-
-    /// <summary>Whether something may be the bar, though that is not sure yet.</summary>
-    bool MayBeRising { get; }
-
-    /// <summary>The bar's left and bottom edges if it was just seen, or null.</summary>
-    (int Left, int Bottom)? Position(double nowMs);
-
-    /// <summary>What the bar did in this hold, for the shot log. Null if no bar was found.</summary>
-    (IReadOnlyList<(double Time, int Height)> Samples, double FullHeight)? Seen { get; }
-}
-
 /// <summary>
 /// Reads a bar that fills with white from left to right, up to a green end. The green end is there from the
 /// start, so it shows where the bar is and how far the white still has to go. The game leaves the green out of
@@ -41,13 +23,20 @@ sealed class SideBarReader(Bar bar) : IBarReader
     private const double MinSpeed = 0.0006; // The slowest shot filled about twice as much of the bar per millisecond.
     private const int StoppedBelow = 800;   // A real bar never stands still before this.
 
+    // The bar of a press showed up 68 to 1022 ms after it on every shot that was read to the end. One that is
+    // there right away, is already too full for that time, or comes much later, belongs to another shot or player.
+    private const double SoonestMs = 45;
+    private const double FastestMs = 250; // The fastest shot took about 270 ms to fill.
+    private const double LatestMs = 1200;
+
     private const int RowSlack = 3;
     private const int MinFill = 4;
     private const int Outline = 2; // The dark line around the bar, which never fills.
 
-    // Paint on the court can look like a bar too, so everything that might be one is followed separately.
+    // Paint and lights on the court can look like a bar too, so everything that might be one is followed separately.
     private readonly List<Track> _tracks = [];
     private double _now;
+    private double? _startedAt;
 
     private sealed class Track(bool hasGreen)
     {
@@ -61,7 +50,11 @@ sealed class SideBarReader(Bar bar) : IBarReader
             && Samples[^1].Height - Samples[0].Height >= MinSpeed * Full * (Samples[^1].Time - Samples[0].Time);
     }
 
-    private Track? Best => _tracks.OrderByDescending(t => t.IsBar && _now - t.LastSeen <= LostMs)
+    private bool IsOurs(Track track) => track.Samples.Count > 0
+        && track.Samples[0].Time - _startedAt is >= SoonestMs and <= LatestMs and var after
+        && track.Samples[0].Height <= Full * (after - SoonestMs) / FastestMs;
+
+    private Track? Best => _tracks.Where(IsOurs).OrderByDescending(t => t.IsBar && _now - t.LastSeen <= LostMs)
         .ThenByDescending(t => t.HasGreen).ThenByDescending(t => t.Samples.Count).FirstOrDefault();
 
     public double? FullAt
@@ -94,7 +87,7 @@ sealed class SideBarReader(Bar bar) : IBarReader
         return (height - speed * time, speed);
     }
 
-    public bool MayBeRising => _tracks.Any(t => t.Samples.Count >= 3 && IsRising(t, _now));
+    public bool MayBeRising => _tracks.Any(t => t.Samples.Count >= 3 && IsOurs(t) && IsRising(t, _now));
 
     // Only something that rose like a bar is worth following closely, because nothing else is seen meanwhile.
     public (int Left, int Bottom)? Position(double nowMs) =>
@@ -110,6 +103,7 @@ sealed class SideBarReader(Bar bar) : IBarReader
     public void Add(Frame frame)
     {
         _now = frame.TimeMs;
+        _startedAt ??= _now;
         foreach (var t in _tracks)
         {
             bool stands = _now - t.LastSeen < StalledMs && t.Samples.Count > 0 && t.Samples[^1].Height < StoppedBelow;
@@ -120,7 +114,7 @@ sealed class SideBarReader(Bar bar) : IBarReader
         foreach (var end in FindGreenEnds(frame, (int)(bar.Height * (1 - MaxResize)), (int)(bar.Height * (1 + MaxResize)))
             .OrderByDescending(e => e.Height))
         {
-            if (FindFill(frame, end.Right, end.Middle, bar.Width, (int)(bar.Width * MaxResize)) is not { } fill) continue;
+            if (FindFill(frame, end.Right, end.Middle, Math.Max(end.Height, bar.Height), bar.Width, (int)(bar.Width * MaxResize)) is not { } fill) continue;
             Assign(end.Right, end.Middle, fill.Start, fill.Front, true);
         }
 
@@ -213,7 +207,7 @@ sealed class SideBarReader(Bar bar) : IBarReader
             if (end.Right < left || end.Right > left + width || end.Middle < top || end.Middle > top + height) continue;
 
             int most = end.Right - Math.Max(0, left), length = (most + Bar.MinHeight) / 2;
-            if (most <= Bar.MinHeight || FindFill(frame, end.Right, end.Middle, length, most - length) is not { } fill) continue;
+            if (most <= Bar.MinHeight || FindFill(frame, end.Right, end.Middle, end.Height, length, most - length) is not { } fill) continue;
             return (fill.Start, end.Middle - end.Height / 2, end.Right - fill.Start, end.Height);
         }
         return null;
@@ -260,7 +254,7 @@ sealed class SideBarReader(Bar bar) : IBarReader
     /// The white that starts about one bar length left of the green end. Front is the first column it has not
     /// reached. Null if there is no such white, so the green belongs to something else.
     /// </summary>
-    private static (int Start, int Front)? FindFill(Frame frame, int right, int middle, int length, int slack)
+    private static (int Start, int Front)? FindFill(Frame frame, int right, int middle, int height, int length, int slack)
     {
         // The bar is thin at its start, and its middle is only roughly known from the green end.
         (int Start, int Front)? best = null;
@@ -276,15 +270,35 @@ sealed class SideBarReader(Bar bar) : IBarReader
                 // Beyond the front there is only the empty part. More white means this is scenery.
                 int more = 0;
                 for (int i = front + 2; i < right - 1; i++) if (IsWhite(frame, i, y)) more++;
-                if (more > 3) continue;
+                if (more > 3 || !IsBarShaped(frame, x, front, right, y, height)) continue;
                 if (best is not { } b || front - x > b.Front - b.Start) best = (x, front);
             }
         }
         return best;
     }
 
-    private static bool IsDark(Frame frame, int x, int y)
+    /// <summary>
+    /// Whether the white is as thin as a bar's: about a third of the green end's height at the start, and widening
+    /// up to that height. A pale wall or snow beside a green light is much taller.
+    /// </summary>
+    private static bool IsBarShaped(Frame frame, int start, int front, int right, int y, int height)
     {
+        const double startPart = 0.5, growth = 0.8; // Real bars stay below about 0.3 and 0.8.
+        const int edge = 2;
+
+        for (int quarter = 0; quarter <= 4; quarter++)
+        {
+            int x = Math.Clamp(start + (front - start) * quarter / 4, start + 1, Math.Max(start + 1, front - edge));
+            double most = height * (startPart + growth * (x - start) / (right - start)) + 1;
+            int top = y, bottom = y;
+            while (top > 0 && bottom - top < most && IsWhite(frame, x, top - 1)) top--;
+            while (bottom < frame.Height - 1 && bottom - top < most && IsWhite(frame, x, bottom + 1)) bottom++;
+            if (bottom - top + 1 > most) return false;
+        }
+        return true;
+    }
+
+    private static bool IsDark(Frame frame, int x, int y)    {
         int c = frame.Pixels[y * frame.Width + x];
         return Math.Max(c >> 16 & 255, Math.Max(c >> 8 & 255, c & 255)) <= 115;
     }

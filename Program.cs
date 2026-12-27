@@ -15,7 +15,7 @@ static class Program
 
         var app = new Application();
         app.Resources.MergedDictionaries.Add(
-            new ResourceDictionary { Source = new Uri("pack://application:,,,/Theme.xaml") });
+            new ResourceDictionary { Source = new Uri("pack://application:,,,/Windows/Theme.xaml") });
         app.Run(new MainWindow());
     }
 }

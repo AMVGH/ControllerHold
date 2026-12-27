@@ -22,7 +22,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\controller-*.png" />
-    <Resource Include="switch-driver.ps1" />
+    <Resource Include="Drivers\switch-driver.ps1" />
   </ItemGroup>
 
 </Project>

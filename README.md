@@ -59,7 +59,7 @@ A **Variable** hold watches a bar and lets go when it is full, even if the bar f
 
 Two kinds of bar work: one that fills upward, and one that fills with white from left to right up to a green end. The second is read more reliably, because its end is visible from the start. It also works when the game leaves the green out.
 
-If you release late, raise **Let go early by**; if you release early, lower it. How long you press makes no difference: a tap and a long press give the same result. Pressing another Variable button before a bar shows up lets go of the first one. Pressing the same button again after a second without a bar starts over.
+If you release late, raise **Let go early by**; if you release early, lower it. How long you press makes no difference: a tap and a long press give the same result. Pressing another Variable button before a bar shows up lets go of the first one. Pressing the same button again before a bar shows up starts over, so every press of a rebound counts.
 
 **Hold when no bar shows up** is how long the button is held then. Keep it longer than the bar ever takes to appear.
 
@@ -71,7 +71,7 @@ Some games forbid tools that time presses for you and may ban accounts that use 
 
 Settings are kept on your PC in `%LOCALAPPDATA%\ControllerHold`, or next to the program if `mappings.json` is there. Nothing is sent anywhere.
 
-The screen is only read during a Variable hold and while setting up the bar, and pictures are not saved. The exception is for finding out why presses are misread: while a folder named `shot-pictures` exists next to the settings, it keeps the game's verdict on up to 200 presses there, and what the reader saw in up to 15 presses without a bar. Delete the folder to stop that. `shots.log` holds numbers about each Variable hold since the program was opened.
+The screen is only read during a Variable hold and while setting up the bar, and pictures are not saved. The exception is for finding out why presses are misread: while a folder named `shot-pictures` exists next to the settings, it keeps the game's verdict on up to 1000 presses there, and what the reader saw in up to 40 presses whose bar was not followed to its end. Delete the folder to stop that. `shots.log` holds numbers about each Variable hold, also from before a restart. Past 1 MB it continues in a new file and the last one is kept as `shots-old.log`.
 
 ## If something does not work
 
@@ -92,3 +92,12 @@ While this driver is on, the controller only works through Controller Hold on th
 Install the .NET 8 SDK, close the program, then run `build.bat`. The result needs the .NET 8 Desktop Runtime.
 
 Pushing a version tag such as `v1.0.0` builds the download, which needs nothing installed. The pictures and the icon are drawn by `Assets\draw-pictures.ps1`.
+
+| Folder | What is in it |
+|---|---|
+| `Bars` | Finding the bar on screen, predicting when it is full, and the shot log |
+| `Holds` | What a press turns into: the hold modes, the mappings and the loop that applies them |
+| `Controllers` | Reading real controllers and driving the virtual one |
+| `Keyboard` | Reading and holding keys |
+| `Drivers` | Installing and switching drivers |
+| `Windows` | The windows and the pictures in them |

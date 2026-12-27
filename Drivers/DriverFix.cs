@@ -87,7 +87,7 @@ static class DriverFix
     {
         // In the source folder the script is already there, and may be newer than this program.
         if (File.Exists(Script) && AppFiles.Folder == AppContext.BaseDirectory) return;
-        using var from = Application.GetResourceStream(new Uri("pack://application:,,,/switch-driver.ps1")).Stream;
+        using var from = Application.GetResourceStream(new Uri("pack://application:,,,/Drivers/switch-driver.ps1")).Stream;
         using var to = File.Create(Script);
         from.CopyTo(to);
     }

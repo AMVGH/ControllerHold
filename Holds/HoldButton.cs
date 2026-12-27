@@ -1,18 +1,3 @@
-enum HoldMode
-{
-    /// <summary>The output follows the real button.</summary>
-    Normal,
-
-    /// <summary>Every press lasts exactly the configured time.</summary>
-    Fixed,
-
-    /// <summary>One press holds the button, the next press releases it.</summary>
-    Toggle,
-
-    /// <summary>Every press lasts until the bar on screen is full, or the time set for the bar if none shows up.</summary>
-    Variable,
-}
-
 /// <summary>Turns the physical state of one button into the state to output.</summary>
 sealed class HoldButton(HoldMode mode, int durationMs, BarWatcher? watcher = null, string name = "")
 {
@@ -22,10 +7,7 @@ sealed class HoldButton(HoldMode mode, int durationMs, BarWatcher? watcher = nul
     // No bar takes this long, so something went wrong and the button must not stay stuck.
     private const int MaxBarMs = 5000;
 
-    // From then on, pressing the same button again starts over if there is still no bar.
-    private const int RestartMs = 1000;
-
-    // Lets the game see the other button come up before this one goes down.
+    // Lets the game see the button come up before it, or another one, goes down.
     private const int ReplaceMs = 35;
 
     private bool _wasPressed;
@@ -59,15 +41,21 @@ sealed class HoldButton(HoldMode mode, int durationMs, BarWatcher? watcher = nul
             _run = null;
         }
 
+        // Without a bar in sight this is no shot but, for example, a rebound, where every press is another jump.
         // Otherwise, a second press during a hold is ignored, so no press runs longer than the set time.
-        bool startsOver = _run is { ReleaseAt: null } && nowMs - _startedAt >= RestartMs;
+        bool startsOver = _run is { IsFollowing: false };
         if (justPressed && (!_held || startsOver))
         {
+            // The game only sees a new press if the button comes up first.
+            bool comesUp = _held;
+            if (_run is not null) _run.IsReplaced = true;
+
             _held = true;
             _startedAt = nowMs;
             if (mode == HoldMode.Variable) _run = watcher?.Start(nowMs, MaxBarMs, name);
-            _outputAt = _run is { Replaces: true } ? nowMs + ReplaceMs : nowMs;
+            _outputAt = comesUp || _run is { Replaces: true } ? nowMs + ReplaceMs : nowMs;
         }
+        else if (justPressed) _run?.IgnoredPresses.Enqueue(nowMs);
 
         return _held && nowMs >= _outputAt;
     }

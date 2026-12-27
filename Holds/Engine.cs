@@ -114,6 +114,7 @@ sealed class Engine : IDisposable
                 _mapper.Reset();
                 current = next;
                 everConnected |= next is not null;
+                ShotLog.Note(next is null ? "controller gone" : "controller in use: " + next.Kind.Label());
             }
 
             // A tap can be over before this loop sees it, but it still counts.
