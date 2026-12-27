@@ -8,7 +8,7 @@
             <Button Style="{StaticResource Caption.Button}" HorizontalAlignment="Right" VerticalAlignment="Top" Content="&#xE8BB;" IsCancel="True" ToolTip="Close" AutomationProperties.Name="Close" />
             <StackPanel Margin="30,22,30,26">
                 <TextBlock Text="Variable bar" FontSize="26" FontWeight="SemiBold" />
-                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Text="Every button set to Variable lets go when this bar is full. How long you press makes no difference." />
+                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Text="Every button or key set to Variable lets go when this bar is full. How long you press makes no difference." />
                 <TextBlock x:Name="UsedBy" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource Quiet}" />
 
                 <TextBlock Text="Bar" Margin="0,22,0,8" Foreground="{StaticResource Quiet}" />
@@ -29,7 +29,7 @@
                     <TextBlock Text="ms, longer than the bar takes to appear" Margin="12,0,0,0" VerticalAlignment="Center" />
                 </StackPanel>
 
-                <TextBlock x:Name="Problem" Margin="0,14,0,0" TextWrapping="Wrap" Foreground="{StaticResource Accent}" Visibility="Collapsed" />
+                <TextBlock x:Name="Problem" Margin="0,14,0,0" TextWrapping="Wrap" Foreground="{StaticResource Accent.Text}" Visibility="Collapsed" />
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,26,0,0">
                     <Button Content="Cancel" IsCancel="True" Style="{StaticResource Quiet.Button}" />
                     <Button Content="Save" IsDefault="True" Margin="10,0,0,0" MinWidth="96" Click="OnSave" Style="{StaticResource Solid.Button}" />

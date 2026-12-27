@@ -64,6 +64,8 @@ sealed class UsbXboxPad : IRealPad, IDisposable
         _thread.Start();
     }
 
+    public PadKind Kind => PadKind.Xbox;
+
     public bool Connected => _latest is not null;
 
     public PadState State => _latest?.State ?? PadState.Neutral;

@@ -63,10 +63,10 @@ sealed class BarWatcher : IDisposable
     // The game shows its verdict on the release about this long after it.
     private const int VerdictMs = 900;
 
-    private static readonly string LogPath = Path.Combine(AppContext.BaseDirectory, "shots.log");
+    private static readonly string LogPath = AppFiles.At("shots.log");
 
     // Pictures are only kept while this folder exists. Nobody gets them unless the folder is made on purpose.
-    private static readonly string PicturesPath = Path.Combine(AppContext.BaseDirectory, "shot-pictures");
+    private static readonly string PicturesPath = AppFiles.At("shot-pictures");
     private const int MaxPicturePresses = 15;
     private const int MaxPictures = 60;
     private const int MaxVerdicts = 200;

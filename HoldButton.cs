@@ -34,6 +34,9 @@ sealed class HoldButton(HoldMode mode, int durationMs, BarWatcher? watcher = nul
     private long _outputAt;
     private BarRun? _run;
 
+    /// <summary>Whether a press has started and not ended, even if its output has to wait a moment.</summary>
+    public bool IsRunning => _held;
+
     /// <summary>Call for every controller report. Returns whether to output the button as held.</summary>
     public bool Update(bool pressed, long nowMs)
     {

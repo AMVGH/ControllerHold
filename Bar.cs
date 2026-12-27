@@ -16,7 +16,7 @@ sealed record Bar(int Left, int Top, int Width, int Height, int[] Colors, int? E
     public const int MinHeight = 20;
 
     // The settings belong to one screen, so they are kept apart from the mappings.
-    private static readonly string FilePath = Path.Combine(AppContext.BaseDirectory, "bar.json");
+    private static readonly string FilePath = AppFiles.At("bar.json");
 
     /// <summary>How far the bar may move from where it was set up, in each direction.</summary>
     private int Drift => Math.Clamp(Math.Max(Width, Height) * 5, 150, 500);

@@ -24,10 +24,14 @@
                     <Button Content="+" Width="38" Height="38" Padding="0" Click="OnMore" Style="{StaticResource Quiet.Button}" AutomationProperties.Name="More time" />
                     <TextBlock Text="milliseconds" Margin="12,0,0,0" VerticalAlignment="Center" Foreground="{StaticResource Quiet}" />
                 </StackPanel>
-                <TextBlock x:Name="Problem" Margin="3,7,0,0" Foreground="{StaticResource Accent}" Visibility="Collapsed" />
+                <TextBlock x:Name="Problem" Margin="3,7,0,0" Foreground="{StaticResource Accent.Text}" Visibility="Collapsed" />
 
-                <TextBlock Text="Xbox output" Margin="3,22,0,5" Foreground="{StaticResource Quiet}" />
+                <TextBlock x:Name="OutputHeading" Text="Xbox output" Margin="3,22,0,5" Foreground="{StaticResource Quiet}" />
                 <UniformGrid x:Name="Outputs" Columns="6" />
+                <StackPanel x:Name="KeyRow" Orientation="Horizontal" Margin="3,0,0,0" Visibility="Collapsed">
+                    <Button x:Name="KeyButton" MinWidth="150" Click="OnKeyChange" Style="{StaticResource Quiet.Button}" ToolTip="Change the key that is pressed" />
+                    <Button x:Name="SameKey" Content="Same key" Margin="10,0,0,0" Click="OnSameKey" Style="{StaticResource Quiet.Button}" />
+                </StackPanel>
 
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,26,3,0">
                     <Button Content="Cancel" IsCancel="True" Style="{StaticResource Quiet.Button}" />

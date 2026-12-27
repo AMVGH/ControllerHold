@@ -3,7 +3,17 @@ using System.IO;
 using System.Runtime.InteropServices;
 
 /// <summary>What the window shows. Replaced as a whole, never edited.</summary>
-sealed record EngineStatus(PadKind Controller, bool OutputReady, PadButton Pressed, PadButton Active);
+/// <param name="OutputMissing">Whether the driver for the virtual controller is not installed.</param>
+/// <param name="OnWinUsb">Whether the controller is read directly over USB.</param>
+/// <param name="HidPath">The controller's device path, if it is read as a plain HID device.</param>
+sealed record EngineStatus(
+    PadKind Controller, bool OutputReady, bool OutputMissing, bool OnWinUsb, string? HidPath, PadButton Pressed, PadButton Active)
+{
+    public static readonly EngineStatus Nothing = new(PadKind.None, false, false, false, null, PadButton.None, PadButton.None);
+}
+
+/// <summary>Something held down on a controller or on the keyboard.</summary>
+readonly record struct Input(PadButton Button, KeyCode Key);
 
 /// <summary>Reads the real controller on its own thread and drives the virtual one.</summary>
 sealed class Engine : IDisposable
@@ -15,25 +25,29 @@ sealed class Engine : IDisposable
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly BarWatcher _watcher;
     private readonly Mapper _mapper;
-    private readonly Ds4 _ps4 = new();
+    private readonly SonyPad _sony = new();
     private readonly XboxPad _xbox = new();
     private readonly UsbXboxPad _usbXbox = new();
+    private readonly StandardPad _standard = new();
     private readonly Thread _thread;
     private readonly Task _ready;
 
     private volatile IReadOnlyList<Mapping> _mappings;
-    private volatile EngineStatus _status = new(PadKind.None, false, PadButton.None, PadButton.None);
+    private volatile EngineStatus _status = EngineStatus.Nothing;
     private volatile bool _enabled = true;
     private volatile bool _passthrough;
     private VirtualPad? _pad;
     private long _nextOutputTry;
+    private bool _outputMissing;
     private string? _lastError;
 
     /// <summary>Leaves all controllers alone until <paramref name="ready"/> completes.</summary>
-    public Engine(IReadOnlyList<Mapping> mappings, Bar? bar, Task ready)
+    public Engine(IReadOnlyList<Mapping> mappings, IReadOnlyList<KeyMapping> keys, Bar? bar, Task ready)
     {
         _watcher = new BarWatcher(_clock) { Bar = bar };
         _mapper = new Mapper(_watcher);
+        Keyboard = new Keyboard(_clock, _watcher);
+        Keyboard.SetMappings(keys);
         _mappings = mappings;
         _ready = ready;
         _thread = new Thread(Loop) { IsBackground = true, Name = "Controller" };
@@ -42,11 +56,14 @@ sealed class Engine : IDisposable
 
     public EngineStatus Status => _status;
 
+    /// <summary>Keys are held by this, whether or not a controller is connected.</summary>
+    public Keyboard Keyboard { get; }
+
     /// <summary>While off, holds are cleared and the virtual controller is unplugged.</summary>
     public bool Enabled
     {
         get => _enabled;
-        set => _enabled = value;
+        set => _enabled = Keyboard.Enabled = value;
     }
 
     /// <summary>The bar that Variable holds watch.</summary>
@@ -60,7 +77,7 @@ sealed class Engine : IDisposable
     public bool Passthrough
     {
         get => _passthrough;
-        set => _passthrough = value;
+        set => _passthrough = Keyboard.Passthrough = value;
     }
 
     public void SetMappings(IReadOnlyList<Mapping> mappings) => _mappings = mappings;
@@ -69,6 +86,7 @@ sealed class Engine : IDisposable
     {
         _stop.Cancel();
         _thread.Join();
+        Keyboard.Dispose();
         _watcher.Dispose();
         _stop.Dispose();
     }
@@ -80,7 +98,8 @@ sealed class Engine : IDisposable
 
         // Windows otherwise rounds short waits up to about 16 ms, which would delay presses.
         timeBeginPeriod(1);
-        var current = PadKind.None;
+        IRealPad? current = null;
+        bool everConnected = false;
 
         while (!_stop.IsCancellationRequested)
         {
@@ -88,26 +107,24 @@ sealed class Engine : IDisposable
 
             // One read directly over USB is there on purpose, so it comes first.
             IRealPad xbox = _usbXbox.Connected ? _usbXbox : _xbox;
-            var next = Choose(current, _ps4, xbox);
+            var next = Choose(current, _sony, xbox, _standard);
             if (next != current)
             {
                 // Never carry a held button over from a controller that is no longer in use.
                 _mapper.Reset();
                 current = next;
+                everConnected |= next is not null;
             }
 
-            var state = current switch
-            {
-                PadKind.PS4 => _ps4.State,
-                PadKind.Xbox => xbox.State,
-                _ => PadState.Neutral,
-            };
-
             // A tap can be over before this loop sees it, but it still counts.
-            var presses = _usbXbox.TakePresses();
-            if (current == PadKind.Xbox && xbox == _usbXbox) state = state with { Buttons = state.Buttons | presses };
+            var state = current?.State ?? PadState.Neutral;
+            var usbPresses = _usbXbox.TakePresses();
+            var standardPresses = _standard.TakePresses();
+            if (current == _usbXbox) state = state with { Buttons = state.Buttons | usbPresses };
+            if (current == _standard) state = state with { Buttons = state.Buttons | standardPresses };
 
-            if (_enabled)
+            // Without a controller, the keyboard is in use, and games should not see a virtual one.
+            if (_enabled && everConnected)
             {
                 _mapper.SetMappings(CurrentMappings());
                 Send(_mapper.Apply(state, _clock.ElapsedMilliseconds));
@@ -118,26 +135,46 @@ sealed class Engine : IDisposable
                 Unplug();
             }
 
-            _status = new(current, _pad is not null, state.Buttons, _mapper.Active);
+            _status = new(current?.Kind ?? PadKind.None, _pad is not null, _outputMissing, current == _usbXbox && current is not null,
+                current?.HidPath, state.Buttons, _mapper.Active);
         }
 
-        _ps4.Dispose();
+        _sony.Dispose();
+        _standard.Dispose();
         _usbXbox.Dispose();
         _pad?.Dispose();
         timeEndPeriod(1);
     }
 
-    /// <summary>The buttons set to Variable.</summary>
-    public PadButton VariableButtons =>
-        _mappings.Where(m => m.Mode == HoldMode.Variable).Aggregate(PadButton.None, (all, m) => all | m.Source);
+    /// <summary>What is held down now that may be the press that fills the bar.</summary>
+    public IReadOnlySet<Input> BarInputs()
+    {
+        // Triggers are often held for sprinting and most keys for moving, so those only count if set to Variable.
+        var variable = _mappings.Where(m => m.Mode == HoldMode.Variable).Aggregate(PadButton.None, (all, m) => all | m.Source);
+        var buttons = _status.Pressed & (~(PadButton.L2 | PadButton.R2) | variable);
+        var variableKeys = Keyboard.VariableKeys;
+        var keys = Keyboard.Pressed.Where(k => variableKeys.Count > 0 ? variableKeys.Contains(k) : !MovementKeys.Contains(k));
+
+        var inputs = keys.Select(k => new Input(PadButton.None, k)).ToHashSet();
+        foreach (var button in Enum.GetValues<PadButton>())
+            if (button != PadButton.None && buttons.HasFlag(button)) inputs.Add(new Input(button, KeyCode.None));
+        return inputs;
+    }
+
+    private static readonly KeyCode[] MovementKeys =
+    [
+        KeyCode.W, KeyCode.A, KeyCode.S, KeyCode.D, KeyCode.Up, KeyCode.Down, KeyCode.Left, KeyCode.Right,
+        KeyCode.LeftShift, KeyCode.RightShift, KeyCode.LeftCtrl, KeyCode.RightCtrl, KeyCode.LeftAlt, KeyCode.RightAlt,
+        KeyCode.LeftWin, KeyCode.RightWin, KeyCode.Tab,
+    ];
 
     private IReadOnlyList<Mapping> CurrentMappings() =>
         _passthrough ? _mappings.Select(m => m with { Mode = HoldMode.Normal }).ToList() : _mappings;
 
     private void ReadControllers()
     {
-        _ps4.Poll(_clock.ElapsedMilliseconds);
-        if (!_ps4.Connected) _stop.Token.WaitHandle.WaitOne(_watcher.IsBusy ? 1 : PollMs);
+        _sony.Poll(_clock.ElapsedMilliseconds);
+        if (!_sony.Connected) _stop.Token.WaitHandle.WaitOne(_watcher.IsBusy ? 1 : PollMs);
 
         // If our own slot is unknown, a newly found controller could be the virtual one.
         if (_pad is not null && _pad.Slot is null) _xbox.DelaySearch(_clock.ElapsedMilliseconds);
@@ -145,16 +182,14 @@ sealed class Engine : IDisposable
     }
 
     /// <summary>Picks which controller to follow.</summary>
-    private static PadKind Choose(PadKind current, IRealPad ps4, IRealPad xbox)
+    public static IRealPad? Choose(IRealPad? current, params IRealPad[] pads)
     {
-        if (!ps4.Connected) return xbox.Connected ? PadKind.Xbox : PadKind.None;
-        if (!xbox.Connected) return PadKind.PS4;
+        var connected = pads.Where(p => p.Connected).ToList();
+        if (current is null || !connected.Contains(current)) return connected.FirstOrDefault();
 
-        // Both are connected: pressing a button on the idle one takes over, unless the other is also pressed.
-        bool ps4Pressed = ps4.State.Buttons != PadButton.None;
-        bool xboxPressed = xbox.State.Buttons != PadButton.None;
-        if (ps4Pressed != xboxPressed) return ps4Pressed ? PadKind.PS4 : PadKind.Xbox;
-        return current == PadKind.None ? PadKind.PS4 : current;
+        // Pressing a button on an idle one takes over, unless the one in use is also pressed.
+        if (current.State.Buttons != PadButton.None) return current;
+        return connected.FirstOrDefault(p => p.State.Buttons != PadButton.None) ?? current;
     }
 
     private void Unplug()
@@ -175,12 +210,14 @@ sealed class Engine : IDisposable
         {
             _pad ??= new VirtualPad();
             _pad.Send(state);
+            _outputMissing = false;
         }
         catch (Exception e)
         {
             // The driver is missing or went away. The window reports it, and this retries.
             Log(e);
             Unplug();
+            _outputMissing = e is Nefarius.ViGEm.Client.Exceptions.VigemBusNotFoundException;
             _nextOutputTry = _clock.ElapsedMilliseconds + OutputRetryMs;
         }
     }
@@ -193,7 +230,7 @@ sealed class Engine : IDisposable
 
         try
         {
-            File.AppendAllText(Path.Combine(AppContext.BaseDirectory, "errors.log"), $"{DateTime.Now:u} {e}\n\n");
+            File.AppendAllText(AppFiles.At("errors.log"), $"{DateTime.Now:u} {e}\n\n");
         }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException)
         {

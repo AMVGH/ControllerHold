@@ -8,7 +8,7 @@ internal partial class BarSettingsWindow : Window
     private readonly Engine _engine;
     private Bar? _bar;
 
-    /// <param name="usedBy">The names of the buttons set to Variable.</param>
+    /// <param name="usedBy">The names of the buttons and keys set to Variable.</param>
     public BarSettingsWindow(Engine engine, IReadOnlyList<string> usedBy)
     {
         InitializeComponent();
@@ -16,7 +16,7 @@ internal partial class BarSettingsWindow : Window
         _bar = engine.Bar;
         UsedBy.Text = usedBy.Count > 0
             ? $"Used by {string.Join(", ", usedBy)}"
-            : "Not used yet. Select a button on the controller and choose Variable.";
+            : "Not used yet. Select a button or key and choose Variable.";
         Early.Text = (_bar?.EarlyMs ?? Bar.DefaultEarlyMs).ToString();
         NoBar.Text = (_bar?.NoBarMs ?? Bar.DefaultNoBarMs).ToString();
         ShowBar();

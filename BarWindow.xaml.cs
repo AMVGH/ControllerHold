@@ -48,7 +48,7 @@ internal partial class BarWindow : Window
         Controls.Visibility = Visibility.Hidden;
         Box.Visibility = Visibility.Collapsed;
         Picture.Source = null;
-        Message.Text = $"Click into your game, then hold the button that fills the bar until it is full and let go. Quick taps are ignored. This window comes back when it has the recording.";
+        Message.Text = $"Click into your game, then hold the button or key that fills the bar until it is full and let go. Quick taps are ignored. This window comes back when it has the recording.";
 
         // The real length counts here, whatever hold the button has.
         _engine.Passthrough = true;
@@ -85,9 +85,6 @@ internal partial class BarWindow : Window
 
     private Recording Capture(CancellationToken stop)
     {
-        // Triggers are often held for sprinting, so they only count if one is set to Variable.
-        var counted = ~(PadButton.L2 | PadButton.R2) | _engine.VariableButtons;
-        PadButton Pressed() => _engine.Status.Pressed & counted;
         void Wait(int ms)
         {
             stop.WaitHandle.WaitOne(ms);
@@ -96,20 +93,21 @@ internal partial class BarWindow : Window
 
         while (true)
         {
-            while (Pressed() != PadButton.None) Wait(5);
-            while (Pressed() == PadButton.None) Wait(5);
-            if (RecordPress(Pressed(), () => Pressed(), Wait) is { } recording) return recording;
+            while (_engine.BarInputs().Count > 0) Wait(5);
+            IReadOnlySet<Input> pressed;
+            while ((pressed = _engine.BarInputs()).Count == 0) Wait(5);
+            if (RecordPress(() => _engine.BarInputs().Overlaps(pressed), Wait) is { } recording) return recording;
         }
     }
 
     /// <summary>Records until the button is let go. Null if that was too soon to be the right press.</summary>
-    private static Recording? RecordPress(PadButton button, Func<PadButton> pressed, Action<int> wait)
+    private static Recording? RecordPress(Func<bool> isHeld, Action<int> wait)
     {
         var (left, top, width, height) = ScreenGrab.ActiveMonitor();
         using var grab = new ScreenGrab(width, height);
         var clock = Stopwatch.StartNew();
         var frames = new Queue<Frame>();
-        while ((pressed() & button) != 0 && clock.ElapsedMilliseconds < MaxRecordingMs)
+        while (isHeld() && clock.ElapsedMilliseconds < MaxRecordingMs)
         {
             double started = clock.Elapsed.TotalMilliseconds;
             frames.Enqueue(grab.Grab(left, top, started));

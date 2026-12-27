@@ -1,119 +1,94 @@
-# ControllerHold
+# Controller Hold
 
-Holds PS4 or Xbox controller buttons for a set time, no matter how long you really hold them.
+Holds controller buttons and keyboard keys for a set time, no matter how long you really hold them.
 
-Open `ControllerHold.exe` and select a button on the picture. Its window sets:
+![Controller Hold](Assets/controller-xbox.png)
 
-- **Hold**: `Normal` follows your finger, `Fixed time` makes every press last the
-  same time, `Toggle` holds on one press and releases on the next, and `Variable` lets go
-  when a bar on your screen is full.
-- **Time**: the length of a `Fixed time` press, in milliseconds.
-- **Xbox output**: the button it presses on the virtual Xbox 360 controller.
+## Install
 
-An orange dot marks buttons with a hold. A button turns orange while it is being held
-and light gray while you press it. Mappings are saved to `mappings.json` next to the
-program. Sticks are passed through.
+1. Download [ControllerHold.exe](https://github.com/AMVGH/ControllerHold/releases/latest/download/ControllerHold.exe). It needs 64-bit Windows 10 or 11 and nothing else.
+2. Open it. Windows may say that it protected your PC, because the program is not signed. Choose **More info**, then **Run anyway**.
 
-**Disable** releases everything and unplugs the virtual controller, so other programs
-see only the real one. Closing the program does the same.
+**Keyboard:** ready right away.
+
+**Controller:** plug it in or pair it. The first time, a red bar in the window offers what is still missing. Choose its button and follow the installer:
+
+- **ViGEmBus**, a free driver that lets games see the held buttons.
+- **HidHide**, a free driver that hides your real presses from games. It needs a restart of Windows. Open Controller Hold again afterwards and choose **Hide**.
+- For wired Xbox One and Series controllers, a question about changing the driver instead of HidHide. See [below](#xbox-one-and-series-controllers).
+
+Both drivers are downloaded from their maker, Nefarius, and checked before they run.
+
+## Use
+
+The window shows your controller, or a keyboard while no controller is connected. The tabs at the top switch between them. Select a button or key and choose how it is held:
+
+| Hold | What a press does |
+| --- | --- |
+| Normal | Follows your finger |
+| Fixed time | Lasts the same time, every time |
+| Toggle | Holds on one press and lets go on the next |
+| Variable | Lets go when a bar on your screen is full |
+
+Controller buttons press a button on a virtual Xbox 360 controller, which you can choose under **Xbox output**. Sticks are passed through. Keys press the same key, or another one that you choose under **Presses**.
+
+A red dot marks everything you changed. A button turns red while it is being held. **Disable** makes everything work as usual again, and so does closing the program.
+
+Holds work in every program, so a held key also applies while you type in a chat. Choose **Disable** first. Keys typed into Controller Hold itself are left alone.
+
+## Controllers
+
+| Controller | Connection |
+| --- | --- |
+| PS4, PS5 | USB or Bluetooth |
+| Xbox, and any controller Windows treats as one | USB, Bluetooth or wireless adapter |
+| Other gamepads | USB or Bluetooth. Press a button to connect |
+
+All controllers share one set of holds by position, so a hold on PS4 Cross is also a hold on Xbox A. If more than one is connected, pressing a button switches to it. The share button of Xbox Series controllers and the mute and back buttons of PS5 controllers are not read.
+
+Other gamepads do not say which button is which, so the most common order is used. If a different button lights up than the one you pressed, set up the one that lights up.
 
 ## Variable holds
 
-A `Variable` hold watches a bar and lets go when it is full, even if the bar fills faster or slower than last time. All Variable buttons share one bar, which
-you set up once:
+A **Variable** hold watches a bar and lets go when it is full, even if the bar fills faster or slower than last time. All Variable buttons and keys share one bar, which you set up once:
 
-1. Choose **Variable bar** in the main window, then **Set up bar**.
-2. Click into the game, hold the button that fills the bar until it is full, and let go.
-3. Move the slider to a moment when the bar is full or nearly full and draw a box around all
-   of it, including any empty part. The box is trimmed to the bar, and the window says whether it could follow the bar in that press.
+1. Choose **Variable bar**, then **Set up bar**.
+2. Click into the game, hold the button or key that fills the bar until it is full, and let go.
+3. Move the slider to a moment when the bar is full or nearly full and draw a box around all of it, including any empty part. The box is trimmed to the bar, and the window says whether it could follow the bar in that press.
 4. Choose **Use this bar**, then **Save**.
 
-Two kinds of bar work: one that fills upward, and one that fills with white from left to right
-up to a green end. The second is read more reliably, because its end is visible from the start. It also works when the
-game leaves the green out.
+Two kinds of bar work: one that fills upward, and one that fills with white from left to right up to a green end. The second is read more reliably, because its end is visible from the start. It also works when the game leaves the green out.
 
-After that, select any button on the picture, choose **Variable** and save.
+If you release late, raise **Let go early by**; if you release early, lower it. How long you press makes no difference: a tap and a long press give the same result. Pressing another Variable button before a bar shows up lets go of the first one. Pressing the same button again after a second without a bar starts over.
 
-If you release late, raise **Let go early by**; if you release early, lower it. How long
-you press makes no difference: a tap and a long press give the same result.
-Pressing another Variable button before a bar shows up lets go of the first one.
-Pressing the same button again after a second without a bar starts over.
+**Hold when no bar shows up** is how long the button is held then. Keep it longer than the bar ever takes to appear.
 
-**Hold when no bar shows up** is how long the button is held then. Keep it longer than
-the bar ever takes to appear.
+The bar may move with your character, up to 500 pixels from where it was. If it has a dark outline, its size is measured again on every press, so it may also get larger or smaller. Set it up again after changing the resolution or the window's position. A bar that changes color as a whole while it fills cannot be followed.
 
-The bar is saved in `bar.json`. It may move with
-your character, up to 500 pixels from where it was. If it has a dark outline, its size is
-measured again on every press, so it may also get larger or smaller. Set it up again after
-changing the resolution or the window's position. A bar that changes color as a whole while it fills cannot be followed.
+Some games forbid tools that time presses for you and may ban accounts that use them, so check the rules of yours.
 
-The screen is only read during a Variable hold and while setting up the bar, and pictures
-are not saved. The exception is for finding out why presses are misread: while a folder named
-`shot-pictures` exists next to the program, it keeps the game's verdict on up to 200 presses there, and what the reader saw in up to 15
-presses without a bar.
-Delete the folder to stop that. `shots.log` holds numbers about each hold since the program was opened: how
-long it lasted, the bar's height over time and where the bar stopped. Some games forbid tools that time presses for you and may ban accounts
-that use them, so check the rules of yours.
+## What is saved
 
-## Controllers
-The picture and button names change to match the controller in use. Both kinds share one
-set of mappings by position, so a hold on PS4 Cross is also a hold on Xbox A. If both are
-connected, pressing a button on one switches to it. The touchpad is PS4 only, and Windows
-does not report the share button on Xbox Series X|S controllers to this program.
+Settings are kept on your PC in `%LOCALAPPDATA%\ControllerHold`, or next to the program if `mappings.json` is there. Nothing is sent anywhere.
 
-Any controller that Windows treats as an Xbox controller works.
+The screen is only read during a Variable hold and while setting up the bar, and pictures are not saved. The exception is for finding out why presses are misread: while a folder named `shot-pictures` exists next to the settings, it keeps the game's verdict on up to 200 presses there, and what the reader saw in up to 15 presses without a bar. Delete the folder to stop that. `shots.log` holds numbers about each Variable hold since the program was opened.
 
-## Requirements
+## If something does not work
 
-Windows x64, the .NET 8 Desktop Runtime and the ViGEmBus driver
-(https://github.com/nefarius/ViGEmBus/releases). Without the driver, the window still
-shows presses and holds, but nothing is sent to other programs.
+- **The game ignores holds, or a key works as usual:** if the game runs as administrator, run Controller Hold as administrator too.
+- **The game reacts to your real presses:** restart the game after hiding the controller. Another USB port or Bluetooth can count as a different device, so check for the red bar again. If you move `ControllerHold.exe`, it has to be allowed to see the controller again, which the red bar offers.
+- **The game only listens to player 1:** unplug the controller, choose **Disable** and **Enable**, then plug it back in. The virtual controller then connects first.
+- **The virtual controller is unavailable:** the reason is in `errors.log`, next to the settings.
+- **To see the real controller in games again** without Controller Hold, open HidHide Configuration Client and untick it on the Devices tab.
 
-## Hiding the real controller
+### Xbox One and Series controllers
 
-Games can see the real controller as well as the virtual one, and may react to the real
-press instead of the hold. HidHide (https://github.com/nefarius/HidHide/releases) fixes
-this. In its configuration client:
+HidHide cannot fully hide these when wired. Their Windows driver lets some games read the real presses anyway. Controller Hold can give them Windows' plain WinUSB driver instead and then read them directly over USB, so no other program can use them. It asks first when it opens.
 
-1. On the Applications tab, add `ControllerHold.exe`.
-2. On the Devices tab, tick each real controller and turn on device hiding. Do not tick
-   "XBOX 360 For Windows" if it is only there while ControllerHold is open: that is the
-   virtual controller.
+While this driver is on, the controller only works through Controller Hold on this PC. Its headphone jack, rumble and maker's app do not work. Consoles are not affected. Choose **Use Xbox driver** in the window to change it back, then plug the controller in again. Controller Hold then leaves the driver alone. To be asked again, delete `keep-xbox-driver` next to the settings.
 
-While hiding is on, games see no controller unless ControllerHold is open and enabled.
-Another USB port or Bluetooth can count as a different device that needs ticking too.
-
-If a game only listens to player 1 and ignores the virtual controller, unplug the real Xbox
-controller, open ControllerHold, then plug it back in. The virtual one then connects first.
-
-If the virtual controller fails to connect, the reason is written to `errors.log`.
-
-## Xbox One and Series controllers: use the WinUSB driver
-
-HidHide cannot fully hide these controllers. Their Windows driver lets programs that use
-Windows.Gaming.Input, which may include Roblox, read the real presses anyway. To stop that, give the
-controller Windows' plain WinUSB driver. ControllerHold then reads it directly over USB,
-and no other program can use it.
-
-While this driver is on, the controller only works through ControllerHold on this PC. Its
-headphone jack, rumble and maker's app do not work. Xbox consoles are not affected. This
-has been written for wired controllers that use the Xbox One protocol.
-
-ControllerHold checks for this when it opens. If a connected controller still uses the Xbox
-driver, Windows asks for permission to change it: choose **Yes**. Close games first, and plug
-the controller in before opening ControllerHold.
-
-To do it yourself, open PowerShell as administrator in this folder:
-
-    powershell -ExecutionPolicy Bypass -File .\switch-driver.ps1
-
-Then unplug the controller and plug it back in. To go back to the Xbox driver, run the same
-command with `-Undo` at the end. ControllerHold then leaves the driver alone, until you run the
-command without `-Undo` or delete the `keep-xbox-driver` file. `-Check` shows what it would do without changing anything.
-Device Manager cannot make this switch, because it only offers drivers from the controller's
-current category.
 ## Build
 
-Close the program, then run `build.bat`.
+Install the .NET 8 SDK, close the program, then run `build.bat`. The result needs the .NET 8 Desktop Runtime.
 
-The pictures are drawn by `Assets\draw-controllers.ps1`.
+Pushing a version tag such as `v1.0.0` builds the download, which needs nothing installed. The pictures and the icon are drawn by `Assets\draw-pictures.ps1`.

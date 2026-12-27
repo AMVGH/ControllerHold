@@ -31,6 +31,8 @@ sealed class XboxPad : IRealPad
     private int? _slot;
     private long _nextTry;
 
+    public PadKind Kind => PadKind.Xbox;
+
     public bool Connected => _slot is not null;
 
     public PadState State { get; private set; } = PadState.Neutral;

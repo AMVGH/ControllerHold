@@ -6,12 +6,13 @@ enum XboxButton
 /// <summary>What one button on the real controller does.</summary>
 sealed record Mapping(PadButton Source, XboxButton Output, HoldMode Mode, int DurationMs)
 {
+    public const int DefaultDurationMs = 1000;
     public const int MinDurationMs = 10;
     public const int MaxDurationMs = 600_000;
 
     public static IReadOnlyList<Mapping> Defaults { get; } =
     [
-        new(PadButton.Cross, XboxButton.A, HoldMode.Fixed, 1000),
+        Plain(PadButton.Cross, XboxButton.A),
         Plain(PadButton.Circle, XboxButton.B),
         Plain(PadButton.Square, XboxButton.X),
         Plain(PadButton.Triangle, XboxButton.Y),
@@ -32,5 +33,5 @@ sealed record Mapping(PadButton Source, XboxButton Output, HoldMode Mode, int Du
     ];
 
     private static Mapping Plain(PadButton source, XboxButton output) =>
-        new(source, output, HoldMode.Normal, 1000);
+        new(source, output, HoldMode.Normal, DefaultDurationMs);
 }

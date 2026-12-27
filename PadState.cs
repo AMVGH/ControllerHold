@@ -1,5 +1,5 @@
 /// <summary>Which kind of real controller is in use.</summary>
-enum PadKind { None, PS4, Xbox }
+enum PadKind { None, PS4, PS5, Xbox, Standard }
 
 /// <summary>
 /// The buttons of a real controller, by their PS4 names. An Xbox button uses the name of
@@ -44,16 +44,45 @@ readonly record struct PadState(
 /// <summary>A real controller, however it is read.</summary>
 interface IRealPad
 {
+    PadKind Kind { get; }
+
     bool Connected { get; }
 
     /// <summary>The latest reading, or neutral while disconnected.</summary>
     PadState State { get; }
+
+    /// <summary>The device path, if this controller is read as a plain HID device.</summary>
+    string? HidPath => null;
 }
 
 static class PadNames
 {
     /// <summary>The name printed on the given controller.</summary>
-    public static string Label(this PadButton button, PadKind kind) => kind != PadKind.Xbox ? button.ToString() : button switch
+    public static string Label(this PadButton button, PadKind kind) => kind switch
+    {
+        PadKind.Xbox => XboxLabel(button),
+        PadKind.PS5 when button == PadButton.Share => "Create",
+        PadKind.Standard => StandardLabel(button),
+        _ => button.ToString(),
+    };
+
+    /// <summary>The name of a kind of controller, as shown to the user.</summary>
+    public static string Label(this PadKind kind) => kind == PadKind.Standard ? "Standard" : kind.ToString();
+
+    // The makers of these controllers print different names on them, so go by position.
+    private static string StandardLabel(PadButton button) => button switch
+    {
+        PadButton.Cross => "Bottom button",
+        PadButton.Circle => "Right button",
+        PadButton.Square => "Left button",
+        PadButton.Triangle => "Top button",
+        PadButton.Share => "Select",
+        PadButton.Options => "Start",
+        PadButton.PS => "Home",
+        _ => button.ToString(),
+    };
+
+    private static string XboxLabel(PadButton button) => button switch
     {
         PadButton.Cross => "A",
         PadButton.Circle => "B",
