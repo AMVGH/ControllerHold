@@ -40,7 +40,7 @@ sealed class Keyboard : IDisposable
     private readonly HashSet<KeyCode> _taken = [];
 
     // Only used by the worker.
-    private readonly Dictionary<KeyCode, (KeyMapping Mapping, HoldButton Hold)> _rows = [];
+    private readonly Dictionary<KeyCode, (KeyMapping Mapping, HoldButton Hold, MacroPlayer<KeyCode> Macro)> _rows = [];
     private readonly HashSet<KeyCode> _held = [];
     private HashSet<KeyCode> _sent = [];
     private IReadOnlyList<KeyMapping>? _applied;
@@ -87,7 +87,8 @@ sealed class Keyboard : IDisposable
     {
         // A key that others are turned into must also go through here, or letting go of one
         // would end the press of the other.
-        _managed = mappings.Where(m => !m.IsPlain).SelectMany(m => new[] { m.Source, m.Output }).ToHashSet();
+        _managed = mappings.Where(m => !m.IsPlain).SelectMany(m =>
+            m.Mode == HoldMode.Macro ? (m.Macro ?? []).Select(s => s.Output).Append(m.Source) : [m.Source, m.Output]).ToHashSet();
         _mappings = mappings.ToList();
         _wake.Set();
     }
@@ -217,7 +218,8 @@ sealed class Keyboard : IDisposable
 
             // Rows that did not change keep their running holds.
             if (!_rows.TryGetValue(key, out var row) || row.Mapping != mapping)
-                _rows[key] = (mapping, new HoldButton(mapping.Mode, mapping.DurationMs, _watcher, key.ToString()));
+                _rows[key] = (mapping, new HoldButton(mapping.Mode, mapping.DurationMs, _watcher, key.Label(), mapping.RapidMs),
+                    new MacroPlayer<KeyCode>(mapping.Macro ?? [], key.Label()));
         }
     }
 
@@ -248,8 +250,15 @@ sealed class Keyboard : IDisposable
         var active = new HashSet<KeyCode>();
         var wanted = new HashSet<KeyCode>();
         _running = false;
-        foreach (var (key, (mapping, hold)) in _rows)
+        foreach (var (key, (mapping, hold, macro)) in _rows)
         {
+            if (mapping.Mode == HoldMode.Macro)
+            {
+                if (macro.Update(_held.Contains(key), nowMs) is { } played) wanted.Add(played);
+                if (macro.IsRunning) active.Add(key);
+                _running |= macro.IsRunning;
+                continue;
+            }
             if (hold.Update(_held.Contains(key), nowMs))
             {
                 active.Add(key);

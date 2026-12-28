@@ -67,7 +67,7 @@ static class Setup
 
                 case SetupStep.InstallHiding:
                     await Install(Hiding);
-                    return "HidHide installed. Restart Windows, then open Controller Hold again to finish";
+                    return "HidHide installed. Restart Windows, then open Inputsmith again to finish";
 
                 case SetupStep.HideController:
                     var devices = DevicesOf(status);
@@ -93,7 +93,7 @@ static class Setup
     /// <summary>Downloads an installer from its maker, checks that it is the expected file and runs it.</summary>
     private static async Task Install(Installer installer)
     {
-        string folder = Directory.CreateTempSubdirectory("ControllerHold").FullName;
+        string folder = Directory.CreateTempSubdirectory("Inputsmith").FullName;
         try
         {
             string file = Path.Combine(folder, installer.Name + ".exe");

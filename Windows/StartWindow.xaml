@@ -1,0 +1,21 @@
+<Window x:Class="StartWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Inputsmith" Width="440" Height="300" ResizeMode="NoResize" WindowStartupLocation="CenterScreen"
+        Style="{StaticResource Panel}" Background="{StaticResource Backdrop}">
+    <Border BorderBrush="{StaticResource Line}" BorderThickness="1">
+        <Grid>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,0,26">
+                <Image x:Name="Logo" Source="/Assets/logo.png" Width="92" Height="92" RenderOptions.BitmapScalingMode="HighQuality" RenderTransformOrigin=".5,.5">
+                    <Image.RenderTransform><ScaleTransform x:Name="LogoSize" /></Image.RenderTransform>
+                </Image>
+                <TextBlock Text="Inputsmith" Margin="0,18,0,0" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock x:Name="Step" Margin="0,8,0,0" Foreground="{StaticResource Quiet}" HorizontalAlignment="Center" />
+            </StackPanel>
+            <Border VerticalAlignment="Bottom" Height="4" Background="{StaticResource Line}">
+                <Rectangle Fill="{StaticResource Accent}" RenderTransformOrigin="0,.5">
+                    <Rectangle.RenderTransform><ScaleTransform x:Name="Progress" ScaleX="0" /></Rectangle.RenderTransform>
+                </Rectangle>
+            </Border>
+        </Grid>
+    </Border>
+</Window>

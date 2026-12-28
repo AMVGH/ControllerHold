@@ -1,11 +1,11 @@
 # Switches Xbox One and Series controllers between the Xbox driver and Windows' own WinUSB driver.
-#   switch-driver.ps1            use WinUSB, so only ControllerHold can read the controller
-#   switch-driver.ps1 -Undo      go back to the Xbox driver, and stop ControllerHold changing it
+#   switch-driver.ps1            use WinUSB, so only Inputsmith can read the controller
+#   switch-driver.ps1 -Undo      go back to the Xbox driver, and stop Inputsmith changing it
 #   switch-driver.ps1 -Check     show what would be done, without changing anything
-# ControllerHold runs it with -Auto, which does not wait for a key.
+# Inputsmith runs it with -Auto, which does not wait for a key.
 param([switch]$Undo, [switch]$Check, [switch]$Auto)
 $ErrorActionPreference = 'Stop'
-$keep = "$PSScriptRoot\keep-xbox-driver"  # ControllerHold leaves the driver alone while this exists
+$keep = "$PSScriptRoot\keep-xbox-driver"  # Inputsmith leaves the driver alone while this exists
 $failed = $false
 
 $source = @'
@@ -180,7 +180,7 @@ try {
     $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')
     if (-not $Check -and -not $admin) { throw 'Run this as administrator.' }
 
-    if ($Undo -and -not $Check) { Set-Content $keep 'Delete this file to let ControllerHold change the driver again.' }
+    if ($Undo -and -not $Check) { Set-Content $keep 'Delete this file to let Inputsmith change the driver again.' }
     elseif (-not $Check) { Remove-Item $keep -ErrorAction SilentlyContinue }
 
     $found = @(Get-Controllers)

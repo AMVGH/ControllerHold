@@ -1,4 +1,4 @@
-/// <summary>The output controller's buttons. Sticks are passed through unchanged.</summary>
+/// <summary>What the virtual controller shows.</summary>
 sealed record XboxState(IReadOnlySet<XboxButton> Buttons, byte LeftTrigger, byte RightTrigger, PadState Sticks)
 {
     public static readonly XboxState Neutral = new(new HashSet<XboxButton>(), 0, 0, PadState.Neutral);
@@ -8,7 +8,10 @@ sealed record XboxState(IReadOnlySet<XboxButton> Buttons, byte LeftTrigger, byte
 sealed class Mapper(BarWatcher? watcher = null)
 {
     private IReadOnlyList<Mapping> _mappings = [];
-    private readonly Dictionary<PadButton, (Mapping Mapping, HoldButton Hold)> _rows = [];
+    private readonly Dictionary<PadButton, (Mapping Mapping, HoldButton Hold, MacroPlayer<XboxButton> Macro)> _rows = [];
+
+    /// <summary>How the sticks and triggers react.</summary>
+    public PadTuning Tuning { get; set; } = PadTuning.Plain;
 
     /// <summary>The real buttons whose output is currently held.</summary>
     public PadButton Active { get; private set; }
@@ -22,7 +25,10 @@ sealed class Mapper(BarWatcher? watcher = null)
         foreach (var m in mappings)
         {
             if (!_rows.TryGetValue(m.Source, out var row) || row.Mapping != m)
-                _rows[m.Source] = (m, new HoldButton(m.Mode, m.DurationMs, watcher, m.Source.Label(PadKind.Xbox)));
+            {
+                string name = m.Source.Label(PadKind.Xbox);
+                _rows[m.Source] = (m, new HoldButton(m.Mode, m.DurationMs, watcher, name, m.RapidMs), new MacroPlayer<XboxButton>(m.Macro ?? [], name));
+            }
         }
     }
 
@@ -38,18 +44,22 @@ sealed class Mapper(BarWatcher? watcher = null)
         var buttons = new HashSet<XboxButton>();
         byte left = 0, right = 0;
         Active = PadButton.None;
+        var tuned = Tuning.Apply(state);
 
-        foreach (var (mapping, hold) in _rows.Values)
+        foreach (var (mapping, hold, macro) in _rows.Values)
         {
-            bool held = hold.Update(state.Buttons.HasFlag(mapping.Source), nowMs);
-            if (held) Active |= mapping.Source;
+            bool pressed = state.Buttons.HasFlag(mapping.Source);
+            var played = mapping.Mode == HoldMode.Macro ? macro.Update(pressed, nowMs) : null;
+            bool held = mapping.Mode == HoldMode.Macro ? played is not null : hold.Update(pressed, nowMs);
+            if (held || macro.IsRunning) Active |= mapping.Source;
 
-            if (mapping.Output == XboxButton.LT) left = Math.Max(left, Pull(mapping, state, held));
-            else if (mapping.Output == XboxButton.RT) right = Math.Max(right, Pull(mapping, state, held));
-            else if (held && mapping.Output != XboxButton.None) buttons.Add(mapping.Output);
+            var output = played ?? mapping.Output;
+            if (output == XboxButton.LT) left = Math.Max(left, Pull(mapping, tuned, held));
+            else if (output == XboxButton.RT) right = Math.Max(right, Pull(mapping, tuned, held));
+            else if (held && output != XboxButton.None) buttons.Add(output);
         }
 
-        return new XboxState(buttons, left, right, state);
+        return new XboxState(buttons, left, right, tuned);
     }
 
     /// <summary>A normal trigger keeps its analog value; everything else is all or nothing.</summary>

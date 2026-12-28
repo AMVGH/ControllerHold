@@ -4,8 +4,15 @@ enum XboxButton
 }
 
 /// <summary>What one button on the real controller does.</summary>
-sealed record Mapping(PadButton Source, XboxButton Output, HoldMode Mode, int DurationMs)
+/// <param name="DurationMs">How long a Fixed press lasts.</param>
+/// <param name="RapidMs">The time from one Rapid press to the next.</param>
+sealed record Mapping(
+    PadButton Source, XboxButton Output, HoldMode Mode, int DurationMs, int RapidMs = Mapping.DefaultRapidMs, IReadOnlyList<MacroStep<XboxButton>>? Macro = null)
 {
+    public const int DefaultRapidMs = 100;
+    public const int MinRapidMs = 40;
+    public const int MaxRapidMs = 5000;
+
     public const int DefaultDurationMs = 1000;
     public const int MinDurationMs = 10;
     public const int MaxDurationMs = 600_000;

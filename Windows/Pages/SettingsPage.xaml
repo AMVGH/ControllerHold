@@ -1,0 +1,44 @@
+<UserControl x:Class="SettingsPage" x:ClassModifier="internal" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Text="Settings" FontSize="26" FontWeight="SemiBold" Margin="0,0,0,18" />
+        <Border Style="{StaticResource Box}" Margin="0,0,0,12">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Set up" VerticalAlignment="Center" Margin="20,0,0,0" Click="OnBar" Style="{StaticResource Quiet.Button}" />
+                <StackPanel>
+                    <TextBlock Text="Variable bar" FontSize="17" FontWeight="SemiBold" />
+                    <TextBlock x:Name="BarText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{StaticResource Quiet}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Border Style="{StaticResource Box}" Margin="0,0,0,12">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="20,0,0,0">
+                    <Button Content="Reset buttons" Click="OnResetButtons" Style="{StaticResource Quiet.Button}" />
+                    <Button Content="Reset keys" Margin="8,0,0,0" Click="OnResetKeys" Style="{StaticResource Quiet.Button}" />
+                </StackPanel>
+                <StackPanel>
+                    <TextBlock Text="Start over" FontSize="17" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{StaticResource Quiet}" Text="Makes the controller buttons or keys of this profile work as usual again." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Border x:Name="XboxDriver" Style="{StaticResource Box}" Margin="0,0,0,12" Visibility="Collapsed">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="Use Xbox driver" VerticalAlignment="Center" Margin="20,0,0,0" Click="OnXboxDriver" Style="{StaticResource Quiet.Button}" />
+                <StackPanel>
+                    <TextBlock Text="Controller driver" FontSize="17" FontWeight="SemiBold" />
+                    <TextBlock Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{StaticResource Quiet}" Text="Gives the controller its usual Windows driver back. Games can then see its real presses." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+        <Border x:Name="DebugBox" Style="{StaticResource Box}" Margin="0,0,0,12" Visibility="Collapsed">
+            <StackPanel>
+                <TextBlock Text="Debug mode" FontSize="17" FontWeight="SemiBold" />
+                <TextBlock Margin="0,4,0,12" TextWrapping="Wrap" Foreground="{StaticResource Quiet}" Text="Only in this copy. Everything goes to the debug folder next to the settings, about 1 GB at most." />
+                <CheckBox x:Name="Debug" Click="OnDebug" Style="{StaticResource Switch}" Content="Record Variable holds, to find out why one was mistimed" />
+                <CheckBox x:Name="Defense" Margin="0,10,0,0" Click="OnDefense" Style="{StaticResource Switch}" Content="Also record what is on screen before you jump on defense, for building auto block" />
+            </StackPanel>
+        </Border>
+        <TextBlock x:Name="Version" Margin="2,6,0,0" Foreground="{StaticResource Quiet}" />
+    </StackPanel>
+</UserControl>

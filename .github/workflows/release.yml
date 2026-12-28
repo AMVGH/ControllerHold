@@ -1,4 +1,4 @@
-# Builds ControllerHold.exe and offers it for download. Runs when a version tag such as v1.0.0 is pushed.
+# Builds Inputsmith.exe and offers it for download. Runs when a version tag such as v1.0.0 is pushed.
 name: Release
 on:
   push:
@@ -21,4 +21,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create $env:GITHUB_REF_NAME out/ControllerHold.exe --title "Controller Hold $env:GITHUB_REF_NAME" --generate-notes
+          # Links from before the new name still point to ControllerHold.exe.
+          Copy-Item out/Inputsmith.exe out/ControllerHold.exe
+          gh release create $env:GITHUB_REF_NAME out/Inputsmith.exe out/ControllerHold.exe --title "Inputsmith $env:GITHUB_REF_NAME" --generate-notes

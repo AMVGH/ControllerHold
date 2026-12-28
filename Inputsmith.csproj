@@ -9,11 +9,14 @@
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <DebugType>embedded</DebugType>
-    <Version>1.0.0</Version>
+    <Version>2.0.0</Version>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
   </PropertyGroup>
+
+  <!-- Not in git: what only one PC should have, such as debug mode. -->
+  <Import Project="local.props" Condition="Exists('local.props')" />
 
   <ItemGroup>
     <PackageReference Include="HidSharp" Version="2.1.0" />
@@ -21,7 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="Assets\controller-*.png" />
+    <Resource Include="Assets\*.png" />
     <Resource Include="Drivers\switch-driver.ps1" />
   </ItemGroup>
 

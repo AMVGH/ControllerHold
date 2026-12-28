@@ -64,6 +64,9 @@ sealed class BarRun(Bar bar, double startedAt, double endsAt, string name)
         _lastPicture = nowMs;
     }
 
+    /// <summary>How long the finger was down, or null while it still is.</summary>
+    public double? PressMs { get; set; }
+
     /// <summary>Whether this press made another button let go.</summary>
     public bool Replaces { get; set; }
 

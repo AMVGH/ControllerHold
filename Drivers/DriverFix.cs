@@ -25,15 +25,15 @@ static class DriverFix
     {
         var answer = MessageBox.Show(owner,
             "With its usual driver, games can still see the real presses of your Xbox controller, so holds may not work.\n\n"
-            + "Controller Hold can give it a plain Windows driver instead. While that is on, the controller only works on this PC "
-            + "when Controller Hold is open. Consoles are not affected, and Use Xbox driver in the window changes it back.\n\n"
+            + "Inputsmith can give it a plain Windows driver instead. While that is on, the controller only works on this PC "
+            + "when Inputsmith is open. Consoles are not affected, and Use Xbox driver under Settings changes it back.\n\n"
             + "Close your games first. Windows will then ask for permission. Change the driver now?",
             "Set up your Xbox controller", MessageBoxButton.YesNo, MessageBoxImage.Question);
         if (answer == MessageBoxResult.Yes) return true;
 
         try
         {
-            File.WriteAllText(KeepXboxDriver, "Delete this file to let ControllerHold change the driver again.");
+            File.WriteAllText(KeepXboxDriver, "Delete this file to let Inputsmith change the driver again.");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

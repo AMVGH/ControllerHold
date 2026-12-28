@@ -1,6 +1,3 @@
-using System.IO;
-using System.Text.Json;
-
 /// <summary>What the bar looks like when full, and where on the screen it was.</summary>
 /// <param name="EdgeMax">The brightest its dark outline gets, or null if it has none.</param>
 /// <param name="NoBarMs">How long a press lasts when no bar shows up.</param>
@@ -20,9 +17,6 @@ sealed record Bar(int Left, int Top, int Width, int Height, int[] Colors, int? E
     public const double MaxScale = 2.2;
 
     private const int CloseMargin = 60;
-
-    // The settings belong to one screen, so they are kept apart from the mappings.
-    private static readonly string FilePath = AppFiles.At("bar.json");
 
     /// <summary>How far the bar may move from where it was set up, in each direction.</summary>
     private int Drift => Math.Clamp(Math.Max(Width, Height) * 5, 150, 500);
@@ -53,20 +47,6 @@ sealed record Bar(int Left, int Top, int Width, int Height, int[] Colors, int? E
         ? (at.Left + Width + CloseMargin - CloseSize.Width, at.Bottom - (Height + CloseSize.Height) / 2)
         : (at.Left - CloseMargin, at.Bottom - Height - CloseMargin);
 
-    public static Bar? Load()
-    {
-        try
-        {
-            if (!File.Exists(FilePath)) return null;
-            var bar = JsonSerializer.Deserialize<Bar>(File.ReadAllText(FilePath));
-            return bar is { Width: >= MinWidth and <= 4000, Height: >= 8 and <= 4000, Colors.Length: > 0, EarlyMs: >= 0 and <= MaxEarlyMs, NoBarMs: >= MinNoBarMs and <= MaxNoBarMs }
-                ? bar : null;
-        }
-        catch (Exception e) when (e is JsonException or IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
-    public void Save() => File.WriteAllText(FilePath, JsonSerializer.Serialize(this));
+    /// <summary>Whether settings from a file make sense.</summary>
+    public bool IsValid => this is { Width: >= MinWidth and <= 4000, Height: >= 8 and <= 4000, Colors.Length: > 0, EarlyMs: >= 0 and <= MaxEarlyMs, NoBarMs: >= MinNoBarMs and <= MaxNoBarMs };
 }

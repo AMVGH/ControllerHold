@@ -1,0 +1,12 @@
+<UserControl x:Class="HomePage" x:ClassModifier="internal" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel>
+        <TextBlock Text="Home" FontSize="26" FontWeight="SemiBold" />
+        <TextBlock Text="Set up your controller and keyboard for every game and program" Margin="0,6,0,22" FontSize="15" Foreground="{StaticResource Quiet}" />
+        <UniformGrid Columns="2" Margin="-8,0">
+            <Button x:Name="ControllerCard" Style="{StaticResource Card}" />
+            <Button x:Name="ProfileCard" Style="{StaticResource Card}" />
+            <Button x:Name="LogCard" Style="{StaticResource Card}" />
+            <Button x:Name="SticksCard" Style="{StaticResource Card}" />
+        </UniformGrid>
+    </StackPanel>
+</UserControl>

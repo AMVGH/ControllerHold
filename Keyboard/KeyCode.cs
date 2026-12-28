@@ -77,7 +77,8 @@ enum KeyCode
 }
 
 /// <summary>What one key does. The output is always another key, or the same one.</summary>
-sealed record KeyMapping(KeyCode Source, KeyCode Output, HoldMode Mode, int DurationMs)
+sealed record KeyMapping(
+    KeyCode Source, KeyCode Output, HoldMode Mode, int DurationMs, int RapidMs = Mapping.DefaultRapidMs, IReadOnlyList<MacroStep<KeyCode>>? Macro = null)
 {
     public static KeyMapping Plain(KeyCode key) => new(key, key, HoldMode.Normal, Mapping.DefaultDurationMs);
 

@@ -1,0 +1,15 @@
+<UserControl x:Class="SticksPage" x:ClassModifier="internal" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top">
+            <Button DockPanel.Dock="Right" VerticalAlignment="Top" Margin="0,22,0,0" Content="Reset all" Click="OnReset" Style="{StaticResource Quiet.Button}" />
+            <StackPanel>
+                <TextBlock Text="Sticks" FontSize="26" FontWeight="SemiBold" />
+                <TextBlock Margin="0,6,16,0" Foreground="{StaticResource Quiet}" TextWrapping="Wrap"
+                           Text="Raise the deadzone until the red dot rests in the middle when you let go. Lower Full at if a stick never reaches the edge. The gray dot is your stick, the red dot is what games get." />
+            </StackPanel>
+        </DockPanel>
+        <ScrollViewer Margin="0,18,-14,0" VerticalScrollBarVisibility="Auto">
+            <UniformGrid x:Name="Parts" Columns="2" Margin="-8,0,6,0" VerticalAlignment="Top" />
+        </ScrollViewer>
+    </DockPanel>
+</UserControl>

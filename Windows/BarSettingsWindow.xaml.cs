@@ -1,19 +1,18 @@
-using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 
-/// <summary>Settings for the one bar that all Variable buttons share.</summary>
+/// <summary>Settings for the one bar that all Variable buttons of a profile share.</summary>
 internal partial class BarSettingsWindow : Window
 {
-    private readonly Engine _engine;
+    private readonly Workspace _workspace;
     private Bar? _bar;
 
     /// <param name="usedBy">The names of the buttons and keys set to Variable.</param>
-    public BarSettingsWindow(Engine engine, IReadOnlyList<string> usedBy)
+    public BarSettingsWindow(Workspace workspace, IReadOnlyList<string> usedBy)
     {
         InitializeComponent();
-        _engine = engine;
-        _bar = engine.Bar;
+        _workspace = workspace;
+        _bar = workspace.Current.Bar;
         UsedBy.Text = usedBy.Count > 0
             ? $"Used by {string.Join(", ", usedBy)}"
             : "Not used yet. Select a button or key and choose Variable.";
@@ -30,7 +29,7 @@ internal partial class BarSettingsWindow : Window
 
     private void OnSetUp(object sender, RoutedEventArgs e)
     {
-        var dialog = new BarWindow(_engine) { Owner = this };
+        var dialog = new BarWindow(_workspace.Engine) { Owner = this };
         if (dialog.ShowDialog() == true) _bar = dialog.Result;
         Problem.Visibility = Visibility.Collapsed;
         ShowBar();
@@ -46,17 +45,7 @@ internal partial class BarSettingsWindow : Window
         if (Read(Early, 0, Bar.MaxEarlyMs, "how early to let go") is not { } early) return;
         if (Read(NoBar, Bar.MinNoBarMs, Bar.MaxNoBarMs, "how long to hold without a bar") is not { } noBar) return;
 
-        var bar = _bar with { EarlyMs = early, NoBarMs = noBar };
-        try
-        {
-            bar.Save();
-        }
-        catch (Exception x) when (x is IOException or UnauthorizedAccessException)
-        {
-            ShowProblem("The bar could not be saved. " + x.Message);
-            return;
-        }
-        _engine.Bar = bar;
+        _workspace.Change(p => p with { Bar = _bar with { EarlyMs = early, NoBarMs = noBar } });
         DialogResult = true;
     }
 

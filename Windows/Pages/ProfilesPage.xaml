@@ -1,0 +1,36 @@
+<UserControl x:Class="ProfilesPage" x:ClassModifier="internal" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="Profiles" FontSize="26" FontWeight="SemiBold" />
+        <TextBlock DockPanel.Dock="Top" Margin="0,6,0,18" Foreground="{StaticResource Quiet}" TextWrapping="Wrap"
+                   Text="Every profile has its own buttons, keys, deadzones and Variable bar. Select one to use and change it." />
+        <DockPanel DockPanel.Dock="Left" Width="290" Margin="0,0,20,0">
+            <CheckBox x:Name="ByItself" DockPanel.Dock="Bottom" Margin="0,14,0,0" Click="OnByItself" Style="{StaticResource Switch}" Content="Switch by the program in front" />
+            <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,12,0,0">
+                <Button Content="New" Click="OnNew" Style="{StaticResource Quiet.Button}" />
+                <Button Content="Copy" Margin="8,0,0,0" Click="OnCopy" Style="{StaticResource Quiet.Button}" />
+                <Button x:Name="Delete" Content="Delete" Margin="8,0,0,0" Click="OnDelete" Style="{StaticResource Quiet.Button}" />
+            </StackPanel>
+            <Border Style="{StaticResource Box}" Margin="0" Padding="6">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel x:Name="List" /></ScrollViewer>
+            </Border>
+        </DockPanel>
+        <Border Style="{StaticResource Box}" Margin="0">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Text="Name" Foreground="{StaticResource Quiet}" />
+                <TextBox x:Name="ProfileName" DockPanel.Dock="Top" Margin="0,8,0,0" Height="38" Padding="8,0" FontSize="16" VerticalContentAlignment="Center" BorderBrush="{StaticResource Line}"
+                         LostFocus="OnNameDone" KeyDown="OnNameKey" AutomationProperties.Name="Profile name" />
+                <TextBlock x:Name="Problem" DockPanel.Dock="Top" Margin="0,7,0,0" Foreground="{StaticResource Accent.Text}" Visibility="Collapsed" />
+                <TextBlock DockPanel.Dock="Top" Text="Used for" Margin="0,20,0,8" Foreground="{StaticResource Quiet}" />
+                <DockPanel DockPanel.Dock="Top">
+                    <Button x:Name="NoProgram" DockPanel.Dock="Right" Content="No program" Click="OnNoProgram" Style="{StaticResource Quiet.Button}" />
+                    <TextBlock x:Name="ProgramText" FontSize="16" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                </DockPanel>
+                <DockPanel DockPanel.Dock="Top" Margin="0,20,0,8">
+                    <Button DockPanel.Dock="Right" Content="Look again" Click="OnLookAgain" Style="{StaticResource Quiet.Button}" />
+                    <TextBlock Text="Open programs. Select the one this profile is for." VerticalAlignment="Center" Foreground="{StaticResource Quiet}" />
+                </DockPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto"><WrapPanel x:Name="OpenPrograms" Margin="-3,0" /></ScrollViewer>
+            </DockPanel>
+        </Border>
+    </DockPanel>
+</UserControl>

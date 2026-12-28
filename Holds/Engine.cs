@@ -6,10 +6,13 @@ using System.Runtime.InteropServices;
 /// <param name="OutputMissing">Whether the driver for the virtual controller is not installed.</param>
 /// <param name="OnWinUsb">Whether the controller is read directly over USB.</param>
 /// <param name="HidPath">The controller's device path, if it is read as a plain HID device.</param>
+/// <param name="Real">What the real controller shows, before any tuning.</param>
 sealed record EngineStatus(
-    PadKind Controller, bool OutputReady, bool OutputMissing, bool OnWinUsb, string? HidPath, PadButton Pressed, PadButton Active)
+    PadKind Controller, bool OutputReady, bool OutputMissing, bool OnWinUsb, string? HidPath, PadState Real, PadButton Active)
 {
-    public static readonly EngineStatus Nothing = new(PadKind.None, false, false, false, null, PadButton.None, PadButton.None);
+    public static readonly EngineStatus Nothing = new(PadKind.None, false, false, false, null, PadState.Neutral, PadButton.None);
+
+    public PadButton Pressed => Real.Buttons;
 }
 
 /// <summary>Something held down on a controller or on the keyboard.</summary>
@@ -25,6 +28,7 @@ sealed class Engine : IDisposable
     private readonly Stopwatch _clock = Stopwatch.StartNew();
     private readonly BarWatcher _watcher;
     private readonly Mapper _mapper;
+    private readonly DefenseRecorder? _defense;
     private readonly SonyPad _sony = new();
     private readonly XboxPad _xbox = new();
     private readonly UsbXboxPad _usbXbox = new();
@@ -32,7 +36,7 @@ sealed class Engine : IDisposable
     private readonly Thread _thread;
     private readonly Task _ready;
 
-    private volatile IReadOnlyList<Mapping> _mappings;
+    private volatile Profile _profile;
     private volatile EngineStatus _status = EngineStatus.Nothing;
     private volatile bool _enabled = true;
     private volatile bool _passthrough;
@@ -42,13 +46,14 @@ sealed class Engine : IDisposable
     private string? _lastError;
 
     /// <summary>Leaves all controllers alone until <paramref name="ready"/> completes.</summary>
-    public Engine(IReadOnlyList<Mapping> mappings, IReadOnlyList<KeyMapping> keys, Bar? bar, Task ready)
+    public Engine(Profile profile, Task ready)
     {
-        _watcher = new BarWatcher(_clock) { Bar = bar };
+        _watcher = new BarWatcher(_clock) { Bar = profile.Bar };
         _mapper = new Mapper(_watcher);
+        if (DebugMode.IsAvailable) _defense = new DefenseRecorder(() => _watcher.IsBusy);
         Keyboard = new Keyboard(_clock, _watcher);
-        Keyboard.SetMappings(keys);
-        _mappings = mappings;
+        Keyboard.SetMappings(profile.Keys);
+        _profile = profile;
         _ready = ready;
         _thread = new Thread(Loop) { IsBackground = true, Name = "Controller" };
         _thread.Start();
@@ -67,11 +72,7 @@ sealed class Engine : IDisposable
     }
 
     /// <summary>The bar that Variable holds watch.</summary>
-    public Bar? Bar
-    {
-        get => _watcher.Bar;
-        set => _watcher.Bar = value;
-    }
+    public Bar? Bar => _watcher.Bar;
 
     /// <summary>While on, every button follows the finger, whatever its hold.</summary>
     public bool Passthrough
@@ -80,13 +81,20 @@ sealed class Engine : IDisposable
         set => _passthrough = Keyboard.Passthrough = value;
     }
 
-    public void SetMappings(IReadOnlyList<Mapping> mappings) => _mappings = mappings;
+    /// <summary>Works from the next press on. Holds of buttons that stay the same go on.</summary>
+    public void Use(Profile profile)
+    {
+        if (profile.Bar != _watcher.Bar) _watcher.Bar = profile.Bar;
+        if (profile.Keys != _profile.Keys) Keyboard.SetMappings(profile.Keys);
+        _profile = profile;
+    }
 
     public void Dispose()
     {
         _stop.Cancel();
         _thread.Join();
         Keyboard.Dispose();
+        _defense?.Dispose();
         _watcher.Dispose();
         _stop.Dispose();
     }
@@ -128,6 +136,7 @@ sealed class Engine : IDisposable
             if (_enabled && everConnected)
             {
                 _mapper.SetMappings(CurrentMappings());
+                _mapper.Tuning = _profile.Tuning;
                 Send(_mapper.Apply(state, _clock.ElapsedMilliseconds));
             }
             else
@@ -137,7 +146,7 @@ sealed class Engine : IDisposable
             }
 
             _status = new(current?.Kind ?? PadKind.None, _pad is not null, _outputMissing, current == _usbXbox && current is not null,
-                current?.HidPath, state.Buttons, _mapper.Active);
+                current?.HidPath, state, _mapper.Active);
         }
 
         _sony.Dispose();
@@ -151,7 +160,7 @@ sealed class Engine : IDisposable
     public IReadOnlySet<Input> BarInputs()
     {
         // Triggers are often held for sprinting and most keys for moving, so those only count if set to Variable.
-        var variable = _mappings.Where(m => m.Mode == HoldMode.Variable).Aggregate(PadButton.None, (all, m) => all | m.Source);
+        var variable = _profile.Buttons.Where(m => m.Mode == HoldMode.Variable).Aggregate(PadButton.None, (all, m) => all | m.Source);
         var buttons = _status.Pressed & (~(PadButton.L2 | PadButton.R2) | variable);
         var variableKeys = Keyboard.VariableKeys;
         var keys = Keyboard.Pressed.Where(k => variableKeys.Count > 0 ? variableKeys.Contains(k) : !MovementKeys.Contains(k));
@@ -170,7 +179,7 @@ sealed class Engine : IDisposable
     ];
 
     private IReadOnlyList<Mapping> CurrentMappings() =>
-        _passthrough ? _mappings.Select(m => m with { Mode = HoldMode.Normal }).ToList() : _mappings;
+        _passthrough ? _profile.Buttons.Select(m => m with { Mode = HoldMode.Normal }).ToList() : _profile.Buttons;
 
     private void ReadControllers()
     {

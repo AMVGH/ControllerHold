@@ -4,27 +4,25 @@ using System.Runtime.InteropServices;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-/// <summary>Notes what happened on every Variable hold, for finding out why one was mistimed.</summary>
+/// <summary>Notes what happened on every Variable hold while debug mode is on. Otherwise nothing is saved.</summary>
 static class ShotLog
 {
     private const int MaxLogBytes = 1_000_000;
-    private const int MaxPicturePresses = 40;
-    private const int MaxVerdicts = 1000;
 
-    private static readonly string LogPath = AppFiles.At("shots.log");
-    private static readonly string OldLogPath = AppFiles.At("shots-old.log");
+    // The newest are kept. One recording takes about 100 MB, a verdict 0.3 MB.
+    private const int MaxRecordings = 10;
+    private const int MaxVerdicts = 200;
 
-    // Pictures are only kept while this folder exists. Nobody gets them unless the folder is made on purpose.
-    private static readonly string PicturesPath = AppFiles.At("shot-pictures");
+    private static readonly string LogPath = Path.Combine(DebugMode.Folder, "shots.log");
+    private static readonly string OldLogPath = Path.Combine(DebugMode.Folder, "shots-old.log");
 
     // The disk can be slow at any moment, so nothing that times a hold waits for it.
     private static readonly object Lane = new();
     private static Task _writing = Task.CompletedTask;
-    private static volatile bool _keepsPictures;
     private static int _saving;
 
     /// <summary>Whether to keep the pictures of the next hold. Off while those of an earlier one are being saved.</summary>
-    public static bool KeepsPictures => _keepsPictures && Volatile.Read(ref _saving) == 0;
+    public static bool KeepsPictures => DebugMode.IsOn && Volatile.Read(ref _saving) == 0;
 
     /// <summary>Waits until the log is written, before the program ends.</summary>
     public static void Finish()
@@ -36,10 +34,11 @@ static class ShotLog
     /// <summary>Writes in the order of the calls, without making the caller wait.</summary>
     private static void WriteLater(string text)
     {
+        if (!DebugMode.IsOn) return;
         lock (Lane) _writing = _writing.ContinueWith(_ => TryWrite(() =>
         {
+            Directory.CreateDirectory(DebugMode.Folder);
             File.AppendAllText(LogPath, text + Environment.NewLine);
-            _keepsPictures = Directory.Exists(PicturesPath);
         }), TaskScheduler.Default);
     }
 
@@ -54,7 +53,9 @@ static class ShotLog
     public static void Write(BarRun run, (IReadOnlyList<(double Time, int Height)> Samples, double FullHeight)? bar, List<Frame>? pictures,
         bool isIdle, Action<Frame> done)
     {
+        AddToSession(run, bar);
         WriteLine(run, bar);
+        if (bar is null && !run.IsReplaced) DefenseRecorder.Keep(run.Name);
         if (pictures is null) return;
         if (!isIdle)
         {
@@ -81,6 +82,16 @@ static class ShotLog
                 Interlocked.Decrement(ref _saving);
             }
         }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+    }
+
+    /// <summary>The part of it that every version keeps until it is closed.</summary>
+    private static void AddToSession(BarRun run, (IReadOnlyList<(double Time, int Height)> Samples, double FullHeight)? bar)
+    {
+        var result = run.IsReplaced ? LogResult.Replaced
+            : bar is { } seen ? SessionLog.Judge(seen.Samples, seen.FullHeight, run.FinishedAt)
+            : LogResult.NoBar;
+        double? percent = bar is { } b ? Math.Min(100, 100 * b.Samples[^1].Height / b.FullHeight) : null;
+        SessionLog.Add(new LogEntry(DateTime.Now, run.Name, HoldMode.Variable, run.PressMs, run.FinishedAt - run.StartedAt, result, percent));
     }
 
     /// <summary>Whether the game judged a release: its panel is a wide, nearly black box in the middle.</summary>
@@ -124,9 +135,9 @@ static class ShotLog
     /// <summary>Writes exactly what the reader saw, so that a misread press can be repeated and studied.</summary>
     private static void SavePictures(BarRun run, List<Frame> pictures, Frame verdict)
     {
-        if (Directory.GetFiles(PicturesPath, "*.png").Length >= MaxVerdicts) return;
-        if (Directory.GetFiles(PicturesPath, "*.gz").Length >= MaxPicturePresses) pictures = [];
-        string name = Path.Combine(PicturesPath, $"{DateTime.Now:yyyyMMdd-HHmmss}");
+        Directory.CreateDirectory(DebugMode.Folder);
+        DebugMode.MakeRoom("*.png", MaxVerdicts);
+        string name = Path.Combine(DebugMode.Folder, $"{DateTime.Now:yyyyMMdd-HHmmss}");
 
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(BitmapSource.Create(
@@ -135,6 +146,7 @@ static class ShotLog
 
         // The pictures of a press that was read well have nothing left to show.
         if (pictures.Count == 0) return;
+        DebugMode.MakeRoom("*.gz", MaxRecordings);
         using var file = File.Create(name + ".gz");
         using var writer = new BinaryWriter(new GZipStream(file, CompressionLevel.Fastest));
         writer.Write(run.StartedAt);
@@ -151,11 +163,12 @@ static class ShotLog
     /// <summary>Marks a new start in shots.log. Earlier shots stay, because a restart often follows a bad game.</summary>
     public static void Start()
     {
+        if (!DebugMode.IsOn) return;
         TryWrite(() =>
         {
+            Directory.CreateDirectory(DebugMode.Folder);
             if (File.Exists(LogPath) && new FileInfo(LogPath).Length > MaxLogBytes) File.Move(LogPath, OldLogPath, true);
             File.AppendAllText(LogPath, FormattableString.Invariant($"--- started {DateTime.Now:yyyy-MM-dd HH:mm:ss}") + Environment.NewLine);
-            _keepsPictures = Directory.Exists(PicturesPath);
         });
     }
 

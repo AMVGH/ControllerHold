@@ -1,27 +1,28 @@
-# Controller Hold
+# Inputsmith
 
-Holds controller buttons and keyboard keys for a set time, no matter how long you really hold them.
+Makes your controller and keyboard do what you want in every game and program: timed holds, rapid fire, macros, deadzones and a profile for each game. It was called Controller Hold before version 2.
 
-![Controller Hold](Assets/controller-xbox.png)
+![Inputsmith](docs/window.png)
 
 ## Install
 
-1. Download [ControllerHold.exe](https://github.com/AMVGH/ControllerHold/releases/latest/download/ControllerHold.exe). It needs 64-bit Windows 10 or 11 and nothing else.
-2. Open it. Windows may say that it protected your PC, because the program is not signed. Choose **More info**, then **Run anyway**.
+1. Download [Inputsmith.exe](https://github.com/AMVGH/Inputsmith/releases/latest/download/Inputsmith.exe). It needs 64-bit Windows 10 or 11 and nothing else.
+2. Coming from Controller Hold? Close it first. If its settings were next to the program, put `Inputsmith.exe` in the same folder.
+3. Open it. Windows may say that it protected your PC, because the program is not signed. Choose **More info**, then **Run anyway**.
 
 **Keyboard:** ready right away.
 
 **Controller:** plug it in or pair it. The first time, a red bar in the window offers what is still missing. Choose its button and follow the installer:
 
 - **ViGEmBus**, a free driver that lets games see the held buttons.
-- **HidHide**, a free driver that hides your real presses from games. It needs a restart of Windows. Open Controller Hold again afterwards and choose **Hide**.
+- **HidHide**, a free driver that hides your real presses from games. It needs a restart of Windows. Open Inputsmith again afterwards and choose **Hide**.
 - For wired Xbox One and Series controllers, a question about changing the driver instead of HidHide. See [below](#xbox-one-and-series-controllers).
 
 Both drivers are downloaded from their maker, Nefarius, and checked before they run.
 
 ## Use
 
-The window shows your controller, or a keyboard while no controller is connected. The tabs at the top switch between them. Select a button or key and choose how it is held:
+The pictures under **Controller** and **Keyboard** move with your real input. Select a button or key and choose how it is held:
 
 | Hold | What a press does |
 | --- | --- |
@@ -29,12 +30,20 @@ The window shows your controller, or a keyboard while no controller is connected
 | Fixed time | Lasts the same time, every time |
 | Toggle | Holds on one press and lets go on the next |
 | Variable | Lets go when a bar on your screen is full |
+| Rapid fire | Presses again and again while you hold it, at the speed you set |
+| Macro | Plays a list of buttons or keys in order, each with its own hold and pause |
 
-Controller buttons press a button on a virtual Xbox 360 controller, which you can choose under **Xbox output**. Sticks are passed through. Keys press the same key, or another one that you choose under **Presses**.
+Controller buttons press a button on a virtual Xbox 360 controller, which you can choose under **Xbox output**. Keys press the same key, or another one that you choose under **Presses**.
+
+**Sticks** has a deadzone, an end point and a curve for both sticks, and the first two for both triggers. The gray dot is your real stick, the red dot is what games get.
+
+**Profiles** keep separate buttons, keys, deadzones and bars. Tie one to a program, and it is used whenever that program is in front. Otherwise the profile you selected is used.
+
+**Shot log** lists every hold with how long you pressed, how long the input was held, where the bar stopped and whether it was let go in time. A hit is about the timing, not about whether the ball went in.
 
 A red dot marks everything you changed. A button turns red while it is being held. **Disable** makes everything work as usual again, and so does closing the program.
 
-Holds work in every program, so a held key also applies while you type in a chat. Choose **Disable** first. Keys typed into Controller Hold itself are left alone.
+Holds work in every program, so a held key also applies while you type in a chat. Choose **Disable** first. Keys typed into Inputsmith itself are left alone.
 
 ## Controllers
 
@@ -50,9 +59,9 @@ Other gamepads do not say which button is which, so the most common order is use
 
 ## Variable holds
 
-A **Variable** hold watches a bar and lets go when it is full, even if the bar fills faster or slower than last time. All Variable buttons and keys share one bar, which you set up once:
+A **Variable** hold watches a bar and lets go when it is full, even if the bar fills faster or slower than last time. All Variable buttons and keys of a profile share one bar, which you set up once:
 
-1. Choose **Variable bar**, then **Set up bar**.
+1. Under **Settings**, choose **Set up** next to **Variable bar**, then **Set up bar**.
 2. Click into the game, hold the button or key that fills the bar until it is full, and let go.
 3. Move the slider to a moment when the bar is full or nearly full and draw a box around all of it, including any empty part. The box is trimmed to the bar, and the window says whether it could follow the bar in that press.
 4. Choose **Use this bar**, then **Save**.
@@ -69,34 +78,40 @@ Some games forbid tools that time presses for you and may ban accounts that use 
 
 ## What is saved
 
-Settings are kept on your PC in `%LOCALAPPDATA%\ControllerHold`, or next to the program if `mappings.json` is there. Nothing is sent anywhere.
+Settings are kept on your PC in `%LOCALAPPDATA%\Inputsmith`, or next to the program if `profiles.json` or `mappings.json` is there. Settings from Controller Hold are taken over the first time, and its files stay as they are. Nothing is sent anywhere.
 
-The screen is only read during a Variable hold and while setting up the bar, and pictures are not saved. The exception is for finding out why presses are misread: while a folder named `shot-pictures` exists next to the settings, it keeps the game's verdict on up to 1000 presses there, and what the reader saw in up to 40 presses whose bar was not followed to its end. Delete the folder to stop that. `shots.log` holds numbers about each Variable hold, also from before a restart. Past 1 MB it continues in a new file and the last one is kept as `shots-old.log`.
+The screen is only read during a Variable hold and while setting up the bar. Pictures of it are never saved.
+
+`session.log` holds the latest presses as numbers, 1000 at most. It is cleared every time the program opens or closes.
 
 ## If something does not work
 
-- **The game ignores holds, or a key works as usual:** if the game runs as administrator, run Controller Hold as administrator too.
-- **The game reacts to your real presses:** restart the game after hiding the controller. Another USB port or Bluetooth can count as a different device, so check for the red bar again. If you move `ControllerHold.exe`, it has to be allowed to see the controller again, which the red bar offers.
+- **The game ignores holds, or a key works as usual:** if the game runs as administrator, run Inputsmith as administrator too.
+- **The game reacts to your real presses:** restart the game after hiding the controller. Another USB port or Bluetooth can count as a different device, so check for the red bar again. If you move `Inputsmith.exe`, it has to be allowed to see the controller again, which the red bar offers.
 - **The game only listens to player 1:** unplug the controller, choose **Disable** and **Enable**, then plug it back in. The virtual controller then connects first.
 - **The virtual controller is unavailable:** the reason is in `errors.log`, next to the settings.
-- **To see the real controller in games again** without Controller Hold, open HidHide Configuration Client and untick it on the Devices tab.
+- **To see the real controller in games again** without Inputsmith, open HidHide Configuration Client and untick it on the Devices tab.
 
 ### Xbox One and Series controllers
 
-HidHide cannot fully hide these when wired. Their Windows driver lets some games read the real presses anyway. Controller Hold can give them Windows' plain WinUSB driver instead and then read them directly over USB, so no other program can use them. It asks first when it opens.
+HidHide cannot fully hide these when wired. Their Windows driver lets some games read the real presses anyway. Inputsmith can give them Windows' plain WinUSB driver instead and then read them directly over USB, so no other program can use them. It asks first when it opens.
 
-While this driver is on, the controller only works through Controller Hold on this PC. Its headphone jack, rumble and maker's app do not work. Consoles are not affected. Choose **Use Xbox driver** in the window to change it back, then plug the controller in again. Controller Hold then leaves the driver alone. To be asked again, delete `keep-xbox-driver` next to the settings.
+While this driver is on, the controller only works through Inputsmith on this PC. Its headphone jack, rumble and maker's app do not work. Consoles are not affected. Choose **Use Xbox driver** under **Settings** to change it back, then plug the controller in again. Inputsmith then leaves the driver alone. To be asked again, delete `keep-xbox-driver` next to the settings.
 
 ## Build
 
 Install the .NET 8 SDK, close the program, then run `build.bat`. The result needs the .NET 8 Desktop Runtime.
 
+To find out why Variable holds are mistimed, build with a file named `local.props` next to `Inputsmith.csproj` that adds `DEBUG_MODE` to `DefineConstants`. **Settings** then has a debug mode. While it is on, numbers about each hold, the game's verdicts on the last 200 and recordings of the last 10 that were misread go to a `debug` folder next to the settings, about 1 GB at most. Git ignores both, and the download never has debug mode. A second switch also keeps screen pictures from just before you jump on defense.
+
 Pushing a version tag such as `v1.0.0` builds the download, which needs nothing installed. The pictures and the icon are drawn by `Assets\draw-pictures.ps1`.
 
 | Folder | What is in it |
 |---|---|
-| `Bars` | Finding the bar on screen, predicting when it is full, and the shot log |
-| `Holds` | What a press turns into: the hold modes, the mappings and the loop that applies them |
+| `Bars` | Finding the bar on screen and predicting when it is full |
+| `Logs` | The shot log, debug mode and what it records |
+| `Profiles` | Keeping the profiles, and switching by the program in front |
+| `Holds` | What a press turns into: the hold modes, the mappings, stick tuning, macros and the loop that applies them |
 | `Controllers` | Reading real controllers and driving the virtual one |
 | `Keyboard` | Reading and holding keys |
 | `Drivers` | Installing and switching drivers |

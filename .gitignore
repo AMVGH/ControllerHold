@@ -4,8 +4,14 @@ errors.log
 bar.json
 shots.log
 shots-old.log
-shot-pictures/
+debug/
+local.props
 keep-xbox-driver
 keys.json
 mappings.json
+session.log
+profiles.json
+profiles.json.new
+profiles-unreadable.json
 ControllerHold.exe
+Inputsmith.exe

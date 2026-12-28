@@ -1,5 +1,5 @@
 /// <summary>Turns the physical state of one button into the state to output.</summary>
-sealed class HoldButton(HoldMode mode, int durationMs, BarWatcher? watcher = null, string name = "")
+sealed class HoldButton(HoldMode mode, int durationMs, BarWatcher? watcher = null, string name = "", int rapidMs = Mapping.DefaultRapidMs)
 {
     // Extra time when something started rising just before the wait for a bar ran out.
     private const int UnsureMs = 500;
@@ -24,6 +24,7 @@ sealed class HoldButton(HoldMode mode, int durationMs, BarWatcher? watcher = nul
     private BarRun? _run;
     private bool _pressedAgain;
     private int _unclearMs;
+    private double? _pressMs;
 
     /// <summary>Whether a press has started and not ended, even if its output has to wait a moment.</summary>
     public bool IsRunning => _held;
@@ -33,19 +34,26 @@ sealed class HoldButton(HoldMode mode, int durationMs, BarWatcher? watcher = nul
     {
         // Only the moment of pressing matters, so the real hold length has no effect.
         bool justPressed = pressed && !_wasPressed;
+        if (!pressed && _wasPressed) _pressMs ??= nowMs - _startedAt;
+        if (_run is not null) _run.PressMs = _pressMs;
         _wasPressed = pressed;
 
         if (mode == HoldMode.Normal) return pressed;
 
         if (mode == HoldMode.Toggle)
         {
-            if (justPressed) _held = !_held;
-            return _held;
+            if (!justPressed) return _held;
+            if (_held) Log(nowMs);
+            else Begin(nowMs);
+            return _held = !_held;
         }
+
+        if (mode == HoldMode.Rapid) return UpdateRapid(pressed, justPressed, nowMs);
 
         if (_held && IsOver(nowMs - _startedAt, nowMs))
         {
             _held = false;
+            if (_run is null) Log(nowMs);
             _run?.Finish(nowMs);
             _run = null;
             _pressedAgain = false;
@@ -70,13 +78,42 @@ sealed class HoldButton(HoldMode mode, int durationMs, BarWatcher? watcher = nul
             if (_run is not null) _run.IsReplaced = true;
 
             _held = true;
-            _startedAt = nowMs;
+            Begin(nowMs);
             if (mode == HoldMode.Variable) _run = watcher?.Start(nowMs, MaxBarMs, name);
             _outputAt = comesUp || _run is { Replaces: true } ? nowMs + ReplaceMs : nowMs;
         }
 
         return _held && nowMs >= _outputAt;
     }
+
+    private void Begin(long nowMs)
+    {
+        _startedAt = nowMs;
+        _pressMs = null;
+    }
+
+    /// <summary>Half of each round down, half of it up. A press that has begun always gets its full length.</summary>
+    private bool UpdateRapid(bool pressed, bool justPressed, long nowMs)
+    {
+        if (justPressed && !_held)
+        {
+            _held = true;
+            Begin(nowMs);
+        }
+        if (!_held) return false;
+
+        bool isDown = (nowMs - _startedAt) % rapidMs < rapidMs / 2;
+        if (!pressed && !isDown)
+        {
+            _held = false;
+            Log(nowMs);
+        }
+        return isDown;
+    }
+
+    /// <summary>Notes a hold that no bar was watched for. The watcher notes the others.</summary>
+    private void Log(long nowMs) => SessionLog.Add(new LogEntry(
+        DateTime.Now, name, mode, _pressMs, nowMs - _startedAt, mode == HoldMode.Variable ? LogResult.NoBar : LogResult.None));
 
     private bool IsOver(long heldMs, long nowMs)
     {
