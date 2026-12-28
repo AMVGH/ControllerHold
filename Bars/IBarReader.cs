@@ -12,6 +12,9 @@ interface IBarReader
     /// <summary>The bar's left and bottom edges if it was just seen, or null.</summary>
     (int Left, int Bottom)? Position(double nowMs);
 
+    /// <summary>How long the bar is on screen in pixels, or null if there is none. It changes with the camera.</summary>
+    int? Length { get; }
+
     /// <summary>What the bar did in this hold, for the shot log. Null if no bar was found.</summary>
     (IReadOnlyList<(double Time, int Height)> Samples, double FullHeight)? Seen { get; }
 }

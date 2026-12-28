@@ -17,25 +17,102 @@ static class ShotLog
     // Pictures are only kept while this folder exists. Nobody gets them unless the folder is made on purpose.
     private static readonly string PicturesPath = AppFiles.At("shot-pictures");
 
-    public static bool KeepsPictures => Directory.Exists(PicturesPath);
+    // The disk can be slow at any moment, so nothing that times a hold waits for it.
+    private static readonly object Lane = new();
+    private static Task _writing = Task.CompletedTask;
+    private static volatile bool _keepsPictures;
+    private static int _saving;
+
+    /// <summary>Whether to keep the pictures of the next hold. Off while those of an earlier one are being saved.</summary>
+    public static bool KeepsPictures => _keepsPictures && Volatile.Read(ref _saving) == 0;
+
+    /// <summary>Waits until the log is written, before the program ends.</summary>
+    public static void Finish()
+    {
+        const int longestMs = 1000;
+        lock (Lane) _writing.Wait(longestMs);
+    }
+
+    /// <summary>Writes in the order of the calls, without making the caller wait.</summary>
+    private static void WriteLater(string text)
+    {
+        lock (Lane) _writing = _writing.ContinueWith(_ => TryWrite(() =>
+        {
+            File.AppendAllText(LogPath, text + Environment.NewLine);
+            _keepsPictures = Directory.Exists(PicturesPath);
+        }), TaskScheduler.Default);
+    }
 
     /// <summary>Adds a line about something that can disturb a hold.</summary>
     public static void Note(string text) =>
-        TryWrite(() => File.AppendAllText(LogPath, FormattableString.Invariant($"{DateTime.Now:HH:mm:ss} --- {text}") + Environment.NewLine));
+        WriteLater(FormattableString.Invariant($"{DateTime.Now:HH:mm:ss} --- {text}"));
 
     /// <param name="bar">What the bar did, or null if there was none.</param>
     /// <param name="pictures">What the reader saw, or null to keep no pictures.</param>
-    public static void Write(BarRun run, (IReadOnlyList<(double Time, int Height)> Samples, double FullHeight)? bar, List<Frame>? pictures)
+    /// <param name="isIdle">Whether no other press is waiting, so there is time to look at the verdict.</param>
+    /// <param name="done">Called with each picture when it is no longer needed.</param>
+    public static void Write(BarRun run, (IReadOnlyList<(double Time, int Height)> Samples, double FullHeight)? bar, List<Frame>? pictures,
+        bool isIdle, Action<Frame> done)
     {
         WriteLine(run, bar);
         if (pictures is null) return;
+        if (!isIdle)
+        {
+            pictures.ForEach(done);
+            return;
+        }
 
         // The upper middle of the screen, where the verdict appears.
         var (left, top, width, height) = ScreenGrab.ActiveMonitor();
         using var grab = new ScreenGrab(width / 2, height / 5);
         var verdict = grab.Grab(left + width / 4, top, 0);
-        Task.Run(() => TryWrite(() => SavePictures(run, IsOdd(run, bar) ? pictures : [], verdict)));
+        Interlocked.Increment(ref _saving);
+        // Its own thread, so that saving can give way to the game and to the next hold.
+        Task.Factory.StartNew(() =>
+        {
+            Thread.CurrentThread.Priority = ThreadPriority.Lowest;
+            try
+            {
+                TryWrite(() => SavePictures(run, IsOdd(run, bar) || bar is null && !run.IsReplaced && HasVerdict(verdict) ? pictures : [], verdict));
+            }
+            finally
+            {
+                pictures.ForEach(done);
+                Interlocked.Decrement(ref _saving);
+            }
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
     }
+
+    /// <summary>Whether the game judged a release: its panel is a wide, nearly black box in the middle.</summary>
+    private static bool HasVerdict(Frame frame)
+    {
+        const int darkest = 38, rows = 8, step = 4;
+        int from = frame.Width * 33 / 100, to = frame.Width * 67 / 100;
+
+        bool IsRowDark(int y)
+        {
+            int dark = 0, all = 0;
+            for (int x = from; x < to; x += step, all++)
+            {
+                int c = frame.Pixels[y * frame.Width + x];
+                if ((c >> 16 & 255) < darkest && (c >> 8 & 255) < darkest && (c & 255) < darkest) dark++;
+            }
+            return dark >= all * 0.9;
+        }
+
+        // A dark screen, such as a menu, is dark beside the panel too.
+        bool IsDarkBeside(int y) => Enumerable.Range(0, 20).All(i =>
+            (frame.Pixels[y * frame.Width + frame.Width * i / 100] & 0xFFFFFF) is var c && (c >> 16) < darkest && (c >> 8 & 255) < darkest && (c & 255) < darkest);
+
+        int run = 0;
+        for (int y = 0; y < frame.Height; y++)
+        {
+            run = IsRowDark(y) && !IsDarkBeside(y) ? run + 1 : 0;
+            if (run >= rows) return true;
+        }
+        return false;
+    }
+
     /// <summary>Whether a bar was followed but not up to its end, or was out of sight for a while.</summary>
     private static bool IsOdd(BarRun run, (IReadOnlyList<(double Time, int Height)> Samples, double FullHeight)? bar)
     {
@@ -78,6 +155,7 @@ static class ShotLog
         {
             if (File.Exists(LogPath) && new FileInfo(LogPath).Length > MaxLogBytes) File.Move(LogPath, OldLogPath, true);
             File.AppendAllText(LogPath, FormattableString.Invariant($"--- started {DateTime.Now:yyyy-MM-dd HH:mm:ss}") + Environment.NewLine);
+            _keepsPictures = Directory.Exists(PicturesPath);
         });
     }
 
@@ -90,16 +168,20 @@ static class ShotLog
         string line = FormattableString.Invariant($"{DateTime.Now:HH:mm:ss} {run.Name} {held}, early {run.Bar.EarlyMs}, ");
         if (!run.IgnoredPresses.IsEmpty)
             line += "pressed again at " + string.Join(" ", run.IgnoredPresses.Select(t => FormattableString.Invariant($"{t - run.StartedAt:0}"))) + ", ";
+        if (run.Pictures is { } pictures)
+            line += FormattableString.Invariant($"looked from {pictures.First:0} ms, longest wait {pictures.LongestWait:0}, ");
         if (bar is { } seen)
         {
             double Percent(double height) => 100 * height / seen.FullHeight;
             var before = seen.Samples.Where(s => s.Time <= run.FinishedAt).ToList();
+            if (run.FirstPlace is { } first && run.LastPlace is { } last)
+                line += $"{first.Length} px long at {first.At.Left},{first.At.Bottom} to {last.Length} px at {last.At.Left},{last.At.Bottom}, ";
             line += FormattableString.Invariant($"full height {seen.FullHeight:0} (setup {run.Bar.Height}), at release {Percent(before.Count > 0 ? before[^1].Height : 0):0}%, stopped at {Percent(seen.Samples[^1].Height):0}%, rise ")
                 + string.Join(" ", seen.Samples.Select(s => FormattableString.Invariant($"{s.Time - run.StartedAt:0}:{s.Height}")));
         }
         else line += "no bar";
 
-        TryWrite(() => File.AppendAllText(LogPath, line + Environment.NewLine));
+        WriteLater(line);
     }
 
     private static void TryWrite(Action write)

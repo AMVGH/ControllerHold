@@ -10,11 +10,20 @@ sealed class HoldButton(HoldMode mode, int durationMs, BarWatcher? watcher = nul
     // Lets the game see the button come up before it, or another one, goes down.
     private const int ReplaceMs = 35;
 
+    // Some shots only show their bar after most of this. Until then, a second press may just be a double tap on a
+    // shot, and letting go for it would ruin the shot. It goes through afterward if there is still no bar.
+    private const int UnclearMs = 1000;
+
+    // Whoever presses again and again is jumping for rebounds, so the presses after the second wait less.
+    private const int UnclearRepeatMs = 250;
+
     private bool _wasPressed;
     private bool _held;
     private long _startedAt;
     private long _outputAt;
     private BarRun? _run;
+    private bool _pressedAgain;
+    private int _unclearMs;
 
     /// <summary>Whether a press has started and not ended, even if its output has to wait a moment.</summary>
     public bool IsRunning => _held;
@@ -39,13 +48,23 @@ sealed class HoldButton(HoldMode mode, int durationMs, BarWatcher? watcher = nul
             _held = false;
             _run?.Finish(nowMs);
             _run = null;
+            _pressedAgain = false;
         }
 
         // Without a bar in sight this is no shot but, for example, a rebound, where every press is another jump.
         // Otherwise, a second press during a hold is ignored, so no press runs longer than the set time.
-        bool startsOver = _run is { IsFollowing: false };
-        if (justPressed && (!_held || startsOver))
+        if (justPressed && _held)
         {
+            _run?.IgnoredPresses.Enqueue(nowMs);
+            _pressedAgain = true;
+        }
+        if (_run is null or { IsFollowing: true }) _pressedAgain = false;
+        bool startsOver = _pressedAgain && _run is { MayBeRising: false } && nowMs - _startedAt >= _unclearMs;
+        if (justPressed && !_held || startsOver)
+        {
+            _pressedAgain = false;
+            _unclearMs = _held ? UnclearRepeatMs : UnclearMs;
+
             // The game only sees a new press if the button comes up first.
             bool comesUp = _held;
             if (_run is not null) _run.IsReplaced = true;
@@ -55,7 +74,6 @@ sealed class HoldButton(HoldMode mode, int durationMs, BarWatcher? watcher = nul
             if (mode == HoldMode.Variable) _run = watcher?.Start(nowMs, MaxBarMs, name);
             _outputAt = comesUp || _run is { Replaces: true } ? nowMs + ReplaceMs : nowMs;
         }
-        else if (justPressed) _run?.IgnoredPresses.Enqueue(nowMs);
 
         return _held && nowMs >= _outputAt;
     }

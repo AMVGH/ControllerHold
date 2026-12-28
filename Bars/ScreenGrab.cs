@@ -41,11 +41,15 @@ sealed class ScreenGrab : IDisposable
         _previous = SelectObject(_memory, _bitmap);
     }
 
-    public Frame Grab(int left, int top, double timeMs)
+    public int Width => _width;
+    public int Height => _height;
+
+    /// <param name="into">Memory of the right size to use again, or null for new memory.</param>
+    public Frame Grab(int left, int top, double timeMs, int[]? into = null)
     {
         if (!BitBlt(_memory, 0, 0, _width, _height, _screen, left, top, SrcCopy)) throw new Win32Exception();
         GdiFlush();
-        var pixels = new int[_width * _height];
+        var pixels = into ?? new int[_width * _height];
         Marshal.Copy(_bits, pixels, 0, pixels.Length);
         return new Frame(left, top, _width, _height, pixels, timeMs);
     }

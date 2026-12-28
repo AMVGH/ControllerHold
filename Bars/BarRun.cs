@@ -44,6 +44,26 @@ sealed class BarRun(Bar bar, double startedAt, double endsAt, string name)
         set => _isReplaced = value;
     }
 
+    /// <summary>Where the bar was first and last seen, and how long it was, for the shot log.</summary>
+    public ((int Left, int Bottom) At, int Length)? FirstPlace { get; private set; }
+    public ((int Left, int Bottom) At, int Length)? LastPlace { get; private set; }
+
+    public void AddPlace((int Left, int Bottom) at, int length)
+    {
+        LastPlace = (at, length);
+        FirstPlace ??= LastPlace;
+    }
+
+    /// <summary>How long after the press the first picture came, and the longest wait between two, for the shot log.</summary>
+    public (double First, double LongestWait)? Pictures { get; private set; }
+    private double _lastPicture;
+
+    public void AddPicture(double nowMs)
+    {
+        Pictures = Pictures is { } p ? (p.First, Math.Max(p.LongestWait, nowMs - _lastPicture)) : (nowMs - startedAt, 0);
+        _lastPicture = nowMs;
+    }
+
     /// <summary>Whether this press made another button let go.</summary>
     public bool Replaces { get; set; }
 

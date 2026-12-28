@@ -15,6 +15,12 @@ sealed record Bar(int Left, int Top, int Width, int Height, int[] Colors, int? E
     public const int MinWidth = 1;
     public const int MinHeight = 20;
 
+    // The bar was seen a third bigger than usual on a jump toward the camera, and smaller far away.
+    public const double MinScale = 0.5;
+    public const double MaxScale = 2.2;
+
+    private const int CloseMargin = 60;
+
     // The settings belong to one screen, so they are kept apart from the mappings.
     private static readonly string FilePath = AppFiles.At("bar.json");
 
@@ -36,6 +42,16 @@ sealed record Bar(int Left, int Top, int Width, int Height, int[] Colors, int? E
     public int ZoneTop => Top - Drift;
     public int ZoneWidth => Width + 2 * Drift;
     public int ZoneHeight => Height + 2 * Drift;
+
+    /// <summary>The size of a small picture around the bar, however big the bar is at that moment.</summary>
+    public (int Width, int Height) CloseSize => Sideways
+        ? ((int)(Width * MaxScale) + 2 * CloseMargin, (int)(Height * MaxScale) + 2 * CloseMargin)
+        : (Width + 2 * CloseMargin, Height + 2 * CloseMargin);
+
+    /// <summary>Where the small picture starts, given where the reader saw a bar of the usual size.</summary>
+    public (int Left, int Top) CloseCorner((int Left, int Bottom) at) => Sideways
+        ? (at.Left + Width + CloseMargin - CloseSize.Width, at.Bottom - (Height + CloseSize.Height) / 2)
+        : (at.Left - CloseMargin, at.Bottom - Height - CloseMargin);
 
     public static Bar? Load()
     {

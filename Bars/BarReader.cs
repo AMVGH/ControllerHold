@@ -142,6 +142,8 @@ sealed class BarReader : IBarReader
         && _edgeMax is not null && FullHeight(t) >= t.Height - EdgeSlack;
 
     /// <summary>What the bar did in this hold, for the shot log. Null if no bar was found.</summary>
+    public int? Length => Seen is { } seen ? (int)seen.FullHeight : null;
+
     public (IReadOnlyList<(double Time, int Height)> Samples, double FullHeight)? Seen =>
         Best() is { } t ? (t.Samples, FullHeight(t) ?? _barHeight) : null;
 

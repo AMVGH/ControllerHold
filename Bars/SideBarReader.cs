@@ -6,6 +6,7 @@
 sealed class SideBarReader(Bar bar) : IBarReader
 {
     private const double LostMs = 200;
+    private const double OutOfSightMs = 50; // The whole zone is searched again after this.
     private const double StalledMs = 150; // Something that has not risen for this long is probably scenery.
     private const double MaxMove = 60;    // Pixels between two pictures, plus one more for every millisecond.
     private const int MinSamples = 5;
@@ -16,18 +17,18 @@ sealed class SideBarReader(Bar bar) : IBarReader
     private const double SpeedUp = 1.2;
     private const double FitMs = 220;
     private const double MaxMisfit = 0.06; // How far, as a part of the bar, the oldest reading may be off the line.
-    private const double MaxResize = 0.4; // How much the bar's size may differ from setup. It changes with the camera.
+    private const double MaxMisshape = 0.35; // How much its length for its height may differ from setup.
     private const double MaxLengthChange = 0.08;
+    private const double OddMs = 150;     // A bar that has been the wrong length for this long is another one.
     private const int Drop = 250;         // Falling this far back means that another shot has begun.
 
     private const double MinSpeed = 0.0006; // The slowest shot filled about twice as much of the bar per millisecond.
     private const int StoppedBelow = 800;   // A real bar never stands still before this.
+    private const double StandingMs = 60;
 
-    // The bar of a press showed up 68 to 1022 ms after it on every shot that was read to the end. One that is
-    // there right away, is already too full for that time, or comes much later, belongs to another shot or player.
+    // One that is there right away, or is already too full for that time, belongs to another shot or player.
     private const double SoonestMs = 45;
     private const double FastestMs = 250; // The fastest shot took about 270 ms to fill.
-    private const double LatestMs = 1200;
 
     private const int RowSlack = 3;
     private const int MinFill = 4;
@@ -45,17 +46,22 @@ sealed class SideBarReader(Bar bar) : IBarReader
         public (int Right, int Middle) End;
         public int Length;
         public int OddLengths;
+        public double? OddSince;
         public double LastSeen;
-        public bool IsBar => Samples.Count >= MinSamples
-            && Samples[^1].Height - Samples[0].Height >= MinSpeed * Full * (Samples[^1].Time - Samples[0].Time);
+        public int Risen => Samples.Count == 0 ? 0 : Samples[^1].Height - Samples[0].Height;
+        public bool IsBar => Samples.Count >= MinSamples && Risen >= MinSpeed * Full * (Samples[^1].Time - Samples[0].Time);
     }
 
     private bool IsOurs(Track track) => track.Samples.Count > 0
-        && track.Samples[0].Time - _startedAt is >= SoonestMs and <= LatestMs and var after
+        && track.Samples[0].Time - _startedAt is >= SoonestMs and var after
         && track.Samples[0].Height <= Full * (after - SoonestMs) / FastestMs;
 
-    private Track? Best => _tracks.Where(IsOurs).OrderByDescending(t => t.IsBar && _now - t.LastSeen <= LostMs)
-        .ThenByDescending(t => t.HasGreen).ThenByDescending(t => t.Samples.Count).FirstOrDefault();
+    // A window or a wall that looked like a rising bar for a moment must not keep the real one from being found.
+    private bool IsStanding(Track track) => track.Samples.Count > 0 && track.Samples[^1].Height < StoppedBelow
+        && _now - track.Samples[^1].Time > StandingMs && _now - track.LastSeen <= StandingMs;
+
+    private Track? Best => _tracks.Where(t => IsOurs(t) && !IsStanding(t)).OrderByDescending(t => t.IsBar && _now - t.LastSeen <= LostMs)
+        .ThenByDescending(t => t.HasGreen).ThenByDescending(t => t.Risen).FirstOrDefault();
 
     public double? FullAt
     {
@@ -91,11 +97,13 @@ sealed class SideBarReader(Bar bar) : IBarReader
 
     // Only something that rose like a bar is worth following closely, because nothing else is seen meanwhile.
     public (int Left, int Bottom)? Position(double nowMs) =>
-        Best is { IsBar: true } t && nowMs - t.LastSeen <= LostMs
+        Best is { IsBar: true } t && nowMs - t.LastSeen <= OutOfSightMs
             ? (t.End.Right - bar.Width, t.End.Middle + bar.Height / 2) : null;
 
     private static bool IsRising(Track track, double nowMs) =>
         track.Samples.Count > 0 && nowMs - track.Samples[^1].Time <= StalledMs;
+
+    public int? Length => Best is { IsBar: true } best ? best.Length : null;
 
     public (IReadOnlyList<(double Time, int Height)> Samples, double FullHeight)? Seen =>
         Best is { IsBar: true } best ? (best.Samples, Full) : null;
@@ -111,10 +119,12 @@ sealed class SideBarReader(Bar bar) : IBarReader
         }
         var followed = new HashSet<Track>();
         // Tallest first: a thin green end can fall apart into pieces, and one bar must not be followed twice.
-        foreach (var end in FindGreenEnds(frame, (int)(bar.Height * (1 - MaxResize)), (int)(bar.Height * (1 + MaxResize)))
+        foreach (var end in FindGreenEnds(frame, (int)(bar.Height * Bar.MinScale), (int)(bar.Height * Bar.MaxScale))
             .OrderByDescending(e => e.Height))
         {
-            if (FindFill(frame, end.Right, end.Middle, Math.Max(end.Height, bar.Height), bar.Width, (int)(bar.Width * MaxResize)) is not { } fill) continue;
+            // The bar grows as it comes closer to the camera, but it keeps its shape.
+            int length = bar.Width * end.Height / bar.Height;
+            if (FindFill(frame, end.Right, end.Middle, end.Height, length, (int)(length * MaxMisshape)) is not { } fill) continue;
             Assign(end.Right, end.Middle, fill.Start, fill.Front, true);
         }
 
@@ -140,9 +150,9 @@ sealed class SideBarReader(Bar bar) : IBarReader
     /// </summary>
     private List<(int Start, int Front, int Right, int Middle)> FindPlainBars(Frame frame)
     {
-        const int minDark = 5, maxStartHeight = 11;
-        int minLength = (int)(bar.Width * (1 - MaxResize)), maxLength = (int)(bar.Width * (1 + MaxResize));
-        int minHeight = (int)(bar.Height * (1 - MaxResize)), maxHeight = (int)(bar.Height * (1 + MaxResize));
+        const int minDark = 5, minStartHeight = 11;
+        int minLength = (int)(bar.Width * Bar.MinScale), maxLength = (int)(bar.Width * Bar.MaxScale);
+        int maxHeight = (int)(bar.Height * Bar.MaxScale);
         var found = new List<(int Start, int Front, int Right, int Middle)>();
 
         for (int y = 1; y < frame.Height - 1; y++)
@@ -164,9 +174,13 @@ sealed class SideBarReader(Bar bar) : IBarReader
                     return bottom - top + 1;
                 }
 
-                if (High(start + 1, IsWhite, out _) > maxStartHeight) continue;
+                double usual = bar.Height * (right - start) / (double)bar.Width;
+                if (High(start + 1, (f, column, row) => IsSameWhite(f, column, row, y), out _) > Math.Max(minStartHeight, usual * 0.6)) continue;
                 int height = High(right - 4, IsDark, out int upper);
-                if (height < minHeight || height > maxHeight) continue;
+                if (Math.Abs(height - usual) > usual * MaxMisshape) continue;
+
+                // A green end belongs to the bar. Stopping before it would let go too early.
+                while (right < frame.Width && right - start <= maxLength && IsGreen(frame.Pixels[y * frame.Width + right])) right++;
 
                 int middle = upper + height / 2;
                 if (Math.Abs(middle - y) <= RowSlack) found.Add((start, x, right - Outline, middle));
@@ -186,16 +200,26 @@ sealed class SideBarReader(Bar bar) : IBarReader
         // Its length is steady during a shot. While it fades in, faint parts can make it look shorter.
         if (Math.Abs(length - track.Length) > MaxLengthChange * track.Length)
         {
-            if (samples.Count > 0 && ++track.OddLengths < 3) return;
+            if (track.IsBar && _now - (track.OddSince ??= _now) <= OddMs)
+            {
+                // Its left tip was misread. How far the white still has to go shows how full a known bar is.
+                int full = Full * (track.Length - (length - white)) / track.Length;
+                if (full > samples[^1].Height && full <= samples[^1].Height + Drop) samples.Add((_now, full));
+                return;
+            }
+            if (samples.Count > 0 && !track.IsBar && ++track.OddLengths < 3) return;
             samples.Clear();
         }
         track.Length = length;
         track.OddLengths = 0;
+        track.OddSince = null;
 
         // The white shrinks again once the moment has passed, so only a rise counts.
         int filled = Full * white / length;
         // A bar left over from the shot before must not hide the new one, though.
         if (samples.Count > 0 && filled < samples[^1].Height - Drop) samples.Clear();
+        // While a bar fades in, its first readings can be too high, which would make it look like somebody else's.
+        if (!track.IsBar && samples.Count > 0 && filled < samples[0].Height) samples.Clear();
         if (samples.Count == 0 || filled > samples[^1].Height) samples.Add((_now, filled));
     }
 
@@ -291,16 +315,33 @@ sealed class SideBarReader(Bar bar) : IBarReader
             int x = Math.Clamp(start + (front - start) * quarter / 4, start + 1, Math.Max(start + 1, front - edge));
             double most = height * (startPart + growth * (x - start) / (right - start)) + 1;
             int top = y, bottom = y;
-            while (top > 0 && bottom - top < most && IsWhite(frame, x, top - 1)) top--;
-            while (bottom < frame.Height - 1 && bottom - top < most && IsWhite(frame, x, bottom + 1)) bottom++;
+            while (top > 0 && bottom - top < most && IsSameWhite(frame, x, top - 1, y)) top--;
+            while (bottom < frame.Height - 1 && bottom - top < most && IsSameWhite(frame, x, bottom + 1, y)) bottom++;
             if (bottom - top + 1 > most) return false;
         }
         return true;
     }
 
-    private static bool IsDark(Frame frame, int x, int y)    {
+    private static bool IsDark(Frame frame, int x, int y)
+    {
         int c = frame.Pixels[y * frame.Width + x];
         return Math.Max(c >> 16 & 255, Math.Max(c >> 8 & 255, c & 255)) <= 115;
+    }
+
+    /// <summary>
+    /// Whether this is white like the row from. The thin outline of the bar looks almost white in front of snow,
+    /// but it is still darker than the bar, which keeps the two apart.
+    /// </summary>
+    private static bool IsSameWhite(Frame frame, int x, int y, int from)
+    {
+        const double darker = 0.8;
+        return IsWhite(frame, x, y) && Darkest(frame, x, y) >= darker * Darkest(frame, x, from);
+    }
+
+    private static int Darkest(Frame frame, int x, int y)
+    {
+        int c = frame.Pixels[y * frame.Width + x];
+        return Math.Min(c >> 16 & 255, Math.Min(c >> 8 & 255, c & 255));
     }
 
     private static bool IsWhite(Frame frame, int x, int y)
