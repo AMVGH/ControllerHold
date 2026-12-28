@@ -78,11 +78,15 @@ Some games forbid tools that time presses for you and may ban accounts that use 
 
 ## What is saved
 
-Settings are kept on your PC in `%LOCALAPPDATA%\Inputsmith`, or next to the program if `profiles.json` or `mappings.json` is there. Settings from Controller Hold are taken over the first time, and its files stay as they are. Nothing is sent anywhere.
+Settings are kept on your PC in `%LOCALAPPDATA%\Inputsmith`, or next to the program if `profiles.json` or `mappings.json` is there. Settings from Controller Hold are taken over the first time, and its files stay as they are. None of it is sent anywhere.
 
 The screen is only read during a Variable hold and while setting up the bar. Pictures of it are never saved.
 
 `session.log` holds the latest presses as numbers, 1000 at most. It is cleared every time the program opens or closes.
+
+## Updates
+
+Inputsmith asks GitHub for the newest version when it opens and twice a day, and shows a bar when there is one. The request holds nothing about you or your settings. To update, download the new file, close Inputsmith and replace the old file. **Settings** has a button to check at any time. Versions before 2.1 do not check.
 
 ## If something does not work
 
@@ -115,4 +119,5 @@ Pushing a version tag such as `v1.0.0` builds the download, which needs nothing 
 | `Controllers` | Reading real controllers and driving the virtual one |
 | `Keyboard` | Reading and holding keys |
 | `Drivers` | Installing and switching drivers |
+| `Updates` | Asking GitHub for a newer version |
 | `Windows` | The windows and the pictures in them |

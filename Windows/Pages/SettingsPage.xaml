@@ -39,6 +39,14 @@
                 <CheckBox x:Name="Defense" Margin="0,10,0,0" Click="OnDefense" Style="{StaticResource Switch}" Content="Also record what is on screen before you jump on defense, for building auto block" />
             </StackPanel>
         </Border>
-        <TextBlock x:Name="Version" Margin="2,6,0,0" Foreground="{StaticResource Quiet}" />
+        <Border Style="{StaticResource Box}" Margin="0,0,0,12">
+            <DockPanel>
+                <Button x:Name="UpdateButton" DockPanel.Dock="Right" Content="Check for updates" VerticalAlignment="Center" Margin="20,0,0,0" Click="OnUpdateCheck" Style="{StaticResource Quiet.Button}" />
+                <StackPanel>
+                    <TextBlock x:Name="Version" FontSize="17" FontWeight="SemiBold" />
+                    <TextBlock x:Name="UpdateText" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{StaticResource Quiet}" Text="Looks for a newer version on GitHub when it opens and twice a day." />
+                </StackPanel>
+            </DockPanel>
+        </Border>
     </StackPanel>
 </UserControl>

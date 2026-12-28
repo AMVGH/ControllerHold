@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -21,6 +23,7 @@ internal partial class MainWindow : Window
     private static readonly TimeSpan Behind = TimeSpan.FromMilliseconds(50);
     private static readonly TimeSpan Minimized = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan ProgramCheck = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan BetweenUpdateChecks = TimeSpan.FromHours(12);
 
     public static readonly Brush Ready = Paint(91, 184, 120);
     public static readonly Brush Off = Paint(118, 125, 132);
@@ -29,6 +32,7 @@ internal partial class MainWindow : Window
     private readonly Action _controllersMayBeRead;
     private readonly DispatcherTimer _refresh = new() { Interval = InFront };
     private readonly DispatcherTimer _programs = new() { Interval = ProgramCheck };
+    private readonly DispatcherTimer _updates = new() { Interval = BetweenUpdateChecks };
     private readonly Dictionary<string, (RadioButton Tab, Func<UserControl> Create)> _pages = [];
     private readonly Dictionary<string, UserControl> _made = [];
 
@@ -39,6 +43,8 @@ internal partial class MainWindow : Window
     private bool _settingUp;
     private string? _setupResult;
     private (PadKind, bool, bool, string?)? _setupCheckedFor;
+    private Version? _update;
+    private Version? _updateForLater;
 
     /// <param name="controllersMayBeRead">Called once the drivers are as the user wants them.</param>
     public MainWindow(Workspace workspace, Action controllersMayBeRead)
@@ -53,7 +59,7 @@ internal partial class MainWindow : Window
         AddPage("Sticks", "\uE9E9", () => new SticksPage(_workspace));
         AddPage("Shot log", "\uE8FD", () => new LogPage());
         AddPage("Profiles", "\uE716", () => new ProfilesPage(_workspace));
-        AddPage("Settings", "\uE713", () => new SettingsPage(_workspace, UseXboxDriver));
+        AddPage("Settings", "\uE713", () => new SettingsPage(_workspace, UseXboxDriver, CheckForUpdate));
         Open("Home");
 
         _workspace.Changed += ShowProfile;
@@ -70,7 +76,10 @@ internal partial class MainWindow : Window
             if (OwnedWindows.Count == 0) _workspace.Follow(Programs.InFront());
         };
         _programs.Start();
+        _updates.Tick += async (_, _) => await CheckForUpdate(false);
+        _updates.Start();
         Loaded += async (_, _) => await FixDriver();
+        Loaded += async (_, _) => await CheckForUpdate(false);
     }
 
     private static SolidColorBrush Paint(byte r, byte g, byte b)
@@ -84,6 +93,7 @@ internal partial class MainWindow : Window
     {
         _refresh.Stop();
         _programs.Stop();
+        _updates.Stop();
         base.OnClosed(e);
     }
 
@@ -147,6 +157,7 @@ internal partial class MainWindow : Window
         OutputText.Text = !enabled ? "Disabled" : status.OutputReady ? "Virtual pad ready" : "Keyboard only";
 
         ShowSetup(status);
+        ShowUpdate();
         if (WindowState != WindowState.Minimized) (Host.Content as IPage)?.Refresh();
     }
 
@@ -225,6 +236,45 @@ internal partial class MainWindow : Window
         _setupStep = SetupStep.None;
         _setupResult = result;
         _setupCheckedFor = null;
+    }
+
+    /// <summary>Asks GitHub for a newer version and offers it.</summary>
+    /// <param name="askedFor">Whether the user asked, so that a version they put off is offered again.</param>
+    /// <returns>What came out of it, for the user to read.</returns>
+    private async Task<string> CheckForUpdate(bool askedFor)
+    {
+        if (await UpdateCheck.Newest() is not { } newest) return "Could not reach GitHub. Try again later.";
+        if (askedFor) _updateForLater = null;
+        _update = newest > UpdateCheck.Installed ? newest : null;
+        ShowUpdate();
+        return _update is null ? "You have the newest version." : $"Version {newest} is available.";
+    }
+
+    /// <summary>One bar at a time: whatever keeps the controller from working comes first.</summary>
+    private void ShowUpdate()
+    {
+        bool isShown = _update is not null && _update != _updateForLater
+            && SetupBar.Visibility != Visibility.Visible && Notice.Visibility != Visibility.Visible;
+        UpdateBar.Visibility = isShown ? Visibility.Visible : Visibility.Collapsed;
+        if (isShown) UpdateText.Text = $"Inputsmith {_update} is available. You have {UpdateCheck.Installed}.";
+    }
+
+    private void OnUpdateLater(object sender, RoutedEventArgs e)
+    {
+        _updateForLater = _update;
+        ShowUpdate();
+    }
+
+    private void OnUpdate(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(UpdateCheck.Page) { UseShellExecute = true })?.Dispose();
+        }
+        catch (Win32Exception)
+        {
+            MessageBox.Show(this, "The browser could not be opened. The download is here:\n\n" + UpdateCheck.Page, Title);
+        }
     }
 
     private void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;

@@ -7,15 +7,18 @@ internal partial class SettingsPage : UserControl, IPage
 {
     private readonly Workspace _workspace;
     private readonly Action _useXboxDriver;
+    private readonly Func<bool, Task<string>> _checkForUpdate;
 
     /// <param name="useXboxDriver">Gives the controller its usual driver back.</param>
-    public SettingsPage(Workspace workspace, Action useXboxDriver)
+    /// <param name="checkForUpdate">Looks for a newer version and says what came out of it.</param>
+    public SettingsPage(Workspace workspace, Action useXboxDriver, Func<bool, Task<string>> checkForUpdate)
     {
         InitializeComponent();
         _workspace = workspace;
         _useXboxDriver = useXboxDriver;
+        _checkForUpdate = checkForUpdate;
         DebugBox.Visibility = DebugMode.IsAvailable ? Visibility.Visible : Visibility.Collapsed;
-        Version.Text = $"Inputsmith {typeof(SettingsPage).Assembly.GetName().Version?.ToString(3)}";
+        Version.Text = $"Inputsmith {UpdateCheck.Installed}";
         ShowDebug();
     }
 
@@ -49,6 +52,14 @@ internal partial class SettingsPage : UserControl, IPage
         MessageBox.Show(Window.GetWindow(this)!, $"Set {what} of {_workspace.Current.Name} back to normal?", "Inputsmith", MessageBoxButton.OKCancel) == MessageBoxResult.OK;
 
     private void OnXboxDriver(object sender, RoutedEventArgs e) => _useXboxDriver();
+
+    private async void OnUpdateCheck(object sender, RoutedEventArgs e)
+    {
+        UpdateButton.IsEnabled = false;
+        UpdateText.Text = "Checking...";
+        UpdateText.Text = await _checkForUpdate(true);
+        UpdateButton.IsEnabled = true;
+    }
 
     private void OnDebug(object sender, RoutedEventArgs e) => SetDebug(() => DebugMode.Set(Debug.IsChecked == true));
 

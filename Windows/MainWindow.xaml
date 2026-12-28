@@ -39,6 +39,19 @@
                     <TextBlock x:Name="SetupText" TextWrapping="Wrap" VerticalAlignment="Center" />
                 </DockPanel>
             </Border>
+            <Border x:Name="UpdateBar" DockPanel.Dock="Top" Margin="28,46,28,0" Padding="18,12" CornerRadius="6" Background="{StaticResource Surface}"
+                    BorderBrush="{StaticResource Line}" BorderThickness="1" Visibility="Collapsed">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="18,0,0,0">
+                        <Button Content="Later" Click="OnUpdateLater" Style="{StaticResource Quiet.Button}" />
+                        <Button Content="Download" Margin="8,0,0,0" MinWidth="120" Click="OnUpdate" Style="{StaticResource Solid.Button}" />
+                    </StackPanel>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="UpdateText" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Margin="0,3,0,0" TextWrapping="Wrap" Foreground="{StaticResource Quiet}" Text="Download it, close Inputsmith and replace the old file with the new one. Your settings stay." />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
             <TextBlock x:Name="Notice" DockPanel.Dock="Top" Margin="32,46,32,0" TextWrapping="Wrap" Foreground="{StaticResource Accent.Text}" Visibility="Collapsed" />
 
             <ContentControl x:Name="Host" Margin="32,26,32,24" Focusable="False" />
